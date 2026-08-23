@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+**`ClientConfig` is now `#[non_exhaustive]`.** It can no longer be built with a
+struct literal from outside the crate. Use the constructor and builder methods,
+which are unchanged:
+
+```rust
+// before — a struct literal was possible, though undocumented
+let config = ClientConfig { token, api_base_url, timeout, max_retries };
+// after
+let config = ClientConfig::new(token)?.timeout(timeout).max_retries(5);
+```
+
+Sealing it now means adding future options is no longer a breaking change — the
+same trade already made for the response types in 0.12.0.
+
+### Added
+
+**`ClientConfig::test_environment(true)` addresses Telegram's
+[dedicated test environment](https://core.telegram.org/bots/features#dedicated-test-environment).**
+It is a wholly separate instance of Telegram — its own datacenter, accounts, and
+bots — and was previously unreachable: the `test/` path segment falls *after* the
+bot token, so `api_base_url` could not express it.
+
+```rust
+let config = ClientConfig::new(token)?.test_environment(true);
+```
+
+Both the method URL and the file-download URL gain the segment. Off by default,
+and orthogonal to `api_base_url` — a local Bot API server serves the test
+environment on the same path, so the two combine.
+
+
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 
 Completes Bot API 10.2 coverage and adds a conformance test suite that checks

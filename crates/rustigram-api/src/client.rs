@@ -65,6 +65,7 @@ struct ResponseParameters {
 ///     .timeout(Duration::from_secs(60))
 ///     .max_retries(5);
 /// ```
+#[non_exhaustive]
 pub struct ClientConfig {
     /// Bot token used to authenticate with the Telegram API.
     pub token: String,
@@ -76,6 +77,10 @@ pub struct ClientConfig {
     ///
     /// Applies to JSON requests only — see [`ClientConfig::max_retries`].
     pub max_retries: u8,
+    /// Whether to address Telegram's dedicated test environment.
+    ///
+    /// See [`ClientConfig::test_environment`].
+    pub test_environment: bool,
 }
 
 impl ClientConfig {
@@ -88,6 +93,7 @@ impl ClientConfig {
             api_base_url: "https://api.telegram.org".to_owned(),
             timeout: Duration::from_secs(30),
             max_retries: 3,
+            test_environment: false,
         })
     }
 
@@ -95,6 +101,32 @@ impl ClientConfig {
     #[must_use]
     pub fn api_base_url(mut self, url: impl Into<String>) -> Self {
         self.api_base_url = url.into();
+        self
+    }
+
+    /// Addresses Telegram's
+    /// [dedicated test environment](https://core.telegram.org/bots/features#dedicated-test-environment)
+    /// rather than production (default: off).
+    ///
+    /// The test environment is a wholly separate instance of Telegram: its own
+    /// datacenter, its own accounts, and its own bots. A production token will
+    /// not work there and vice versa — you need an account registered on the
+    /// test server and a bot created by BotFather *on that server*.
+    ///
+    /// Both the method URL and the file-download URL gain a `test/` segment
+    /// after the token:
+    ///
+    /// ```text
+    /// https://api.telegram.org/bot<token>/test/sendMessage
+    /// https://api.telegram.org/file/bot<token>/test/<file_path>
+    /// ```
+    ///
+    /// This is **orthogonal to [`api_base_url`](ClientConfig::api_base_url)**:
+    /// a local Bot API server serves the test environment on the same path, so
+    /// the two combine.
+    #[must_use]
+    pub fn test_environment(mut self, enabled: bool) -> Self {
+        self.test_environment = enabled;
         self
     }
 
@@ -215,9 +247,26 @@ impl BotClient {
     #[must_use]
     fn method_url(&self, method: &str) -> String {
         format!(
-            "{}/bot{}/{}",
-            self.inner.config.api_base_url, self.inner.config.token, method
+            "{}/bot{}/{}{}",
+            self.inner.config.api_base_url,
+            self.inner.config.token,
+            self.test_segment(),
+            method
         )
+    }
+
+    /// The `test/` path segment, or nothing.
+    ///
+    /// Both URL builders call this rather than each deciding for themselves.
+    /// They have drifted apart once already — `download_file` gained a status
+    /// check that `post_json` had, and until then returned error pages as file
+    /// contents — so there is one source for the difference between them.
+    fn test_segment(&self) -> &'static str {
+        if self.inner.config.test_environment {
+            "test/"
+        } else {
+            ""
+        }
     }
 
     /// Sends a JSON POST request to a Bot API method and deserialises the result.
@@ -374,8 +423,11 @@ impl BotClient {
     /// to lift this restriction.
     pub async fn download_file(&self, file_path: &str) -> Result<bytes::Bytes> {
         let url = format!(
-            "{}/file/bot{}/{}",
-            self.inner.config.api_base_url, self.inner.config.token, file_path
+            "{}/file/bot{}/{}{}",
+            self.inner.config.api_base_url,
+            self.inner.config.token,
+            self.test_segment(),
+            file_path
         );
         let resp = self
             .inner
