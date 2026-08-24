@@ -1,4 +1,6 @@
-use rustigram_types::file::InputProfilePhoto;
+use rustigram_types::file::{
+    InputFile, InputProfilePhoto, InputProfilePhotoAnimated, InputProfilePhotoStatic,
+};
 
 use crate::client::BotClient;
 use crate::error::Result;
@@ -363,7 +365,14 @@ struct SetBusinessAccountProfilePhotoParams {
 pub struct SetBusinessAccountProfilePhoto {
     client: BotClient,
     params: SetBusinessAccountProfilePhotoParams,
+    upload: Option<InputFile>,
 }
+
+/// The form field name a profile photo is attached under.
+///
+/// Referenced from inside the photo object as `attach://photo`. The reference
+/// and the part must agree, which is why nothing spells it twice.
+const PHOTO_ATTACHMENT: &str = "photo";
 
 impl SetBusinessAccountProfilePhoto {
     pub(crate) fn new(
@@ -373,12 +382,43 @@ impl SetBusinessAccountProfilePhoto {
     ) -> Self {
         Self {
             client,
+            upload: None,
             params: SetBusinessAccountProfilePhotoParams {
                 business_connection_id: business_connection_id.into(),
                 photo,
                 is_public: None,
             },
         }
+    }
+
+    /// The photo's own bytes.
+    ///
+    /// Profile photos cannot be reused, so Telegram refuses a `file_id` or an
+    /// HTTP URL — uploading is the only way to set one, and without this there
+    /// was no way to upload. The [`InputProfilePhoto`] given to the constructor
+    /// has its reference rewritten to point at this upload, so the two cannot
+    /// disagree.
+    #[must_use]
+    pub fn upload(mut self, file: InputFile) -> Self {
+        let reference = format!("attach://{PHOTO_ATTACHMENT}");
+        self.params.photo = match std::mem::replace(
+            &mut self.params.photo,
+            InputProfilePhoto::Static(InputProfilePhotoStatic {
+                photo: String::new(),
+            }),
+        ) {
+            InputProfilePhoto::Static(_) => {
+                InputProfilePhoto::Static(InputProfilePhotoStatic { photo: reference })
+            }
+            InputProfilePhoto::Animated(animated) => {
+                InputProfilePhoto::Animated(InputProfilePhotoAnimated {
+                    animation: reference,
+                    ..animated
+                })
+            }
+        };
+        self.upload = Some(file);
+        self
     }
     /// Pass `true` to set the public photo, visible even if the main photo is
     /// hidden by the account's privacy settings. An account can have only one public photo.
@@ -393,9 +433,20 @@ impl IntoFuture for SetBusinessAccountProfilePhoto {
     type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move {
-            self.client
-                .post_json("setBusinessAccountProfilePhoto", &self.params)
-                .await
+            match self.upload {
+                Some(file) => {
+                    let form =
+                        crate::multipart::form_with_file(&self.params, PHOTO_ATTACHMENT, file)?;
+                    self.client
+                        .post_multipart("setBusinessAccountProfilePhoto", form)
+                        .await
+                }
+                None => {
+                    self.client
+                        .post_json("setBusinessAccountProfilePhoto", &self.params)
+                        .await
+                }
+            }
         })
     }
 }

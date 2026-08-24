@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+**Three business and story methods can now send a file.**
+`setBusinessAccountProfilePhoto`, `postStory` and `editStory` were uncallable:
+Telegram accepts only an uploaded file for profile photos and story content —
+neither a `file_id` nor a URL — and neither builder had a way to carry bytes.
+
+```rust
+// new: `upload` attaches the bytes and points the content at them
+bot.post_story(&connection_id, content, 21_600)
+    .upload(InputFile::Bytes {
+        filename: "story.jpg".into(),
+        data: bytes,
+        mime_type: "image/jpeg".into(),
+    })
+    .await?;
+```
+
+The reference inside the `InputProfilePhoto` or `InputStoryContent` is rewritten
+to match the attachment, so the two cannot disagree. Omitting `upload` leaves
+the previous behaviour untouched.
+
 ### Breaking
 
 **`ClientConfig` is now `#[non_exhaustive]`.** It can no longer be built with a

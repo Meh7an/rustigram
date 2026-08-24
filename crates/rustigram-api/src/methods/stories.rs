@@ -1,4 +1,7 @@
-use rustigram_types::story::{InputStoryContent, Story, StoryArea};
+use rustigram_types::file::InputFile;
+use rustigram_types::story::{
+    InputStoryContent, InputStoryContentPhoto, InputStoryContentVideo, Story, StoryArea,
+};
 
 use crate::client::BotClient;
 use crate::error::Result;
@@ -21,6 +24,32 @@ macro_rules! impl_into_future {
             }
         }
     };
+}
+
+/// The form field name story content is attached under.
+///
+/// Shared by `postStory` and `editStory`, and referenced from inside the
+/// content object as `attach://content` — the two must agree or Telegram is
+/// handed a reference to a part that is not there.
+const STORY_ATTACHMENT: &str = "content";
+
+/// Points story content at an upload rather than at a file that already exists.
+///
+/// Story photos and videos cannot be reused, so Telegram refuses a `file_id` or
+/// an HTTP URL for them. Rewriting the reference here rather than asking the
+/// caller to spell `attach://content` themselves is what keeps the reference
+/// and the part from drifting apart.
+fn attach_story_content(content: InputStoryContent) -> InputStoryContent {
+    let reference = format!("attach://{STORY_ATTACHMENT}");
+    match content {
+        InputStoryContent::Photo(_) => {
+            InputStoryContent::Photo(InputStoryContentPhoto { photo: reference })
+        }
+        InputStoryContent::Video(video) => InputStoryContent::Video(InputStoryContentVideo {
+            video: reference,
+            ..video
+        }),
+    }
 }
 
 // ─── postStory ────────────────────────────────────────────────────────────────
@@ -62,6 +91,7 @@ struct PostStoryParams {
 pub struct PostStory {
     client: BotClient,
     params: PostStoryParams,
+    upload: Option<InputFile>,
 }
 
 impl PostStory {
@@ -73,6 +103,7 @@ impl PostStory {
     ) -> Self {
         Self {
             client,
+            upload: None,
             params: PostStoryParams {
                 business_connection_id: business_connection_id.into(),
                 content,
@@ -119,7 +150,38 @@ impl PostStory {
     }
 }
 
-impl_into_future!(PostStory, Story, "postStory");
+impl PostStory {
+    /// The story's own bytes.
+    ///
+    /// Story content cannot be reused, so Telegram refuses a `file_id` or an
+    /// HTTP URL — uploading is the only way to post one. The content given to
+    /// the constructor has its reference rewritten to point at this upload, so
+    /// the two cannot disagree.
+    #[must_use]
+    pub fn upload(mut self, file: InputFile) -> Self {
+        self.params.content = attach_story_content(self.params.content);
+        self.upload = Some(file);
+        self
+    }
+}
+
+impl IntoFuture for PostStory {
+    type Output = Result<Story>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            match self.upload {
+                Some(file) => {
+                    let form =
+                        crate::multipart::form_with_file(&self.params, STORY_ATTACHMENT, file)?;
+                    self.client.post_multipart("postStory", form).await
+                }
+                None => self.client.post_json("postStory", &self.params).await,
+            }
+        })
+    }
+}
 
 // ─── repostStory ──────────────────────────────────────────────────────────────
 
@@ -213,6 +275,7 @@ struct EditStoryParams {
 pub struct EditStory {
     client: BotClient,
     params: EditStoryParams,
+    upload: Option<InputFile>,
 }
 
 impl EditStory {
@@ -224,6 +287,7 @@ impl EditStory {
     ) -> Self {
         Self {
             client,
+            upload: None,
             params: EditStoryParams {
                 business_connection_id: business_connection_id.into(),
                 story_id,
@@ -258,7 +322,38 @@ impl EditStory {
     }
 }
 
-impl_into_future!(EditStory, Story, "editStory");
+impl EditStory {
+    /// The story's own bytes.
+    ///
+    /// Story content cannot be reused, so Telegram refuses a `file_id` or an
+    /// HTTP URL — uploading is the only way to post one. The content given to
+    /// the constructor has its reference rewritten to point at this upload, so
+    /// the two cannot disagree.
+    #[must_use]
+    pub fn upload(mut self, file: InputFile) -> Self {
+        self.params.content = attach_story_content(self.params.content);
+        self.upload = Some(file);
+        self
+    }
+}
+
+impl IntoFuture for EditStory {
+    type Output = Result<Story>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            match self.upload {
+                Some(file) => {
+                    let form =
+                        crate::multipart::form_with_file(&self.params, STORY_ATTACHMENT, file)?;
+                    self.client.post_multipart("editStory", form).await
+                }
+                None => self.client.post_json("editStory", &self.params).await,
+            }
+        })
+    }
+}
 
 // ─── deleteStory ──────────────────────────────────────────────────────────────
 

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `SetBusinessAccountProfilePhoto::upload`, `PostStory::upload` and
+  `EditStory::upload`, which attach the file's bytes to the request.
+
+  These three methods could not previously be called at all. Telegram refuses a
+  `file_id` or an HTTP URL for profile photos and story content — the spec says
+  both "can't be reused and can only be uploaded as a new file" — so the only
+  accepted form is a multipart upload referenced from inside the nested object
+  as `attach://<name>`. `business.rs` and `stories.rs` sent JSON only, and
+  nothing in either builder could carry bytes.
+
+  `upload` rewrites the reference in the `InputProfilePhoto` or
+  `InputStoryContent` to point at the attachment it registers, so the reference
+  and the part cannot drift apart. Without it the methods behave exactly as
+  before.
+
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 
 See the [`rustigram` changelog](https://github.com/meh7an/rustigram/blob/main/crates/rustigram/CHANGELOG.md)

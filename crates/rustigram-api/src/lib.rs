@@ -41,5 +41,8 @@ pub mod error;
 /// Typed method builders for every Telegram Bot API endpoint.
 pub mod methods;
 
+/// Multipart encoding for the few files Telegram will only accept as uploads.
+mod multipart;
+
 pub use client::{BotClient, ClientConfig};
 pub use error::{Error, Result};
