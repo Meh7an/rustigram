@@ -188,7 +188,7 @@ impl IntoFuture for SetWebhook {
             let part = Part::bytes(data)
                 .file_name(filename)
                 .mime_str(&mime_type)
-                .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                .map_err(crate::error::Error::decode)?;
 
             let p = &self.params;
             let mut form = Form::new()

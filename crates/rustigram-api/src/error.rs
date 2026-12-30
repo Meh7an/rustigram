@@ -17,8 +17,11 @@ pub enum Error {
     },
 
     /// HTTP transport or network error.
+    ///
+    /// The request URL is removed from the inner error, because every Bot API
+    /// URL contains the bot token. [`reqwest::Error::url`] returns `None`.
     #[error("HTTP error: {0}")]
-    Http(#[from] reqwest::Error),
+    Http(#[source] reqwest::Error),
 
     /// Failed to serialise the request body.
     #[error("Serialization error: {0}")]
@@ -44,7 +47,22 @@ pub enum Error {
     MissingParam(&'static str),
 }
 
+/// Written by hand rather than derived with `#[from]`, which would keep the
+/// request URL and with it the bot token. Convert with `?` or this, never with
+/// `Error::Http` directly.
+impl From<reqwest::Error> for Error {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Http(error.without_url())
+    }
+}
+
 impl Error {
+    /// Builds [`Error::Decode`] from a `reqwest` error, without the request URL
+    /// and the bot token in it.
+    pub(crate) fn decode(error: reqwest::Error) -> Self {
+        Self::Decode(error.without_url().to_string())
+    }
+
     /// Returns `true` if this is a flood-control error (429).
     #[must_use]
     pub fn is_rate_limit(&self) -> bool {

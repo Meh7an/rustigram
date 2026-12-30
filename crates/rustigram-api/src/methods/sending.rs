@@ -1653,7 +1653,7 @@ impl IntoFuture for SendPhoto {
                     let part = Part::bytes(data.clone())
                         .file_name(filename.clone())
                         .mime_str(mime_type)
-                        .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                        .map_err(crate::error::Error::decode)?;
                     let mut form = Form::new().part("photo", part);
                     form = form.text("chat_id", self.chat_id.to_string());
                     form = apply_media_opts(form, &self.opts);
@@ -1812,7 +1812,7 @@ impl IntoFuture for SendLivePhoto {
                     let part = Part::bytes(data)
                         .file_name(filename)
                         .mime_str(&mime_type)
-                        .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                        .map_err(crate::error::Error::decode)?;
                     form = form.part("live_photo", part);
                 } else {
                     form = form.text("live_photo", self.live_photo.as_str().to_owned());
@@ -1827,7 +1827,7 @@ impl IntoFuture for SendLivePhoto {
                     let part = Part::bytes(data)
                         .file_name(filename)
                         .mime_str(&mime_type)
-                        .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                        .map_err(crate::error::Error::decode)?;
                     form = form.part("photo", part);
                 } else {
                     form = form.text("photo", self.photo.as_str().to_owned());
@@ -1979,7 +1979,7 @@ macro_rules! media_sender {
                             let part = Part::bytes(data.clone())
                                 .file_name(filename.clone())
                                 .mime_str(mime_type)
-                                .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                                .map_err(crate::error::Error::decode)?;
                             let mut form = Form::new().part($field, part);
                             form = form.text("chat_id", self.chat_id.to_string());
                             // The shared helper, not a copy of its field list.

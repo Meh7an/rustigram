@@ -98,7 +98,7 @@ pub(crate) fn form_with_file<P: Serialize>(
     let part = Part::bytes(data)
         .file_name(filename)
         .mime_str(&mime_type)
-        .map_err(|e| Error::Decode(e.to_string()))?;
+        .map_err(Error::decode)?;
     Ok(form.part(field.to_owned(), part))
 }
 

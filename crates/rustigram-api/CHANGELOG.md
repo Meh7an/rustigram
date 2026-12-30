@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `Error::Http` and `Error::Decode` no longer contain the bot token.
+
+  Both were built from `reqwest` errors, which include the request URL, and
+  every Bot API URL contains the token. It appeared in the `Display` output, and
+  for `Error::Http` in the `Debug` output too. The URL is now removed in
+  `From<reqwest::Error>`, so `?` is safe, and the crate no longer converts a
+  `reqwest` error any other way.
+
+  `is_timeout()`, `is_connect()` and the source chain are unchanged.
+  `reqwest::Error::url()` on the inner error now returns `None`.
+
 ### Added
 
 - `SetBusinessAccountProfilePhoto::upload`, `PostStory::upload` and

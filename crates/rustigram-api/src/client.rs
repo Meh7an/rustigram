@@ -212,10 +212,7 @@ impl BotClient {
     ///
     /// Returns an error if the underlying HTTP client cannot be initialised.
     pub fn new(config: ClientConfig) -> Result<Self> {
-        let http = reqwest::Client::builder()
-            .timeout(config.timeout)
-            .build()
-            .map_err(Error::Http)?;
+        let http = reqwest::Client::builder().timeout(config.timeout).build()?;
         Ok(Self {
             inner: Arc::new(Inner { http, config }),
         })
@@ -300,13 +297,9 @@ impl BotClient {
                 .header("Content-Type", "application/json")
                 .body(body.clone())
                 .send()
-                .await
-                .map_err(Error::Http)?;
+                .await?;
 
-            let api_resp: ApiResponse<R> = resp
-                .json()
-                .await
-                .map_err(|e| Error::Decode(e.to_string()))?;
+            let api_resp: ApiResponse<R> = resp.json().await.map_err(Error::decode)?;
 
             if api_resp.ok {
                 return api_resp
@@ -365,19 +358,9 @@ impl BotClient {
         let url = self.method_url(method);
         debug!("POST multipart {}", method);
 
-        let resp = self
-            .inner
-            .http
-            .post(&url)
-            .multipart(form)
-            .send()
-            .await
-            .map_err(Error::Http)?;
+        let resp = self.inner.http.post(&url).multipart(form).send().await?;
 
-        let api_resp: ApiResponse<R> = resp
-            .json()
-            .await
-            .map_err(|e| Error::Decode(e.to_string()))?;
+        let api_resp: ApiResponse<R> = resp.json().await.map_err(Error::decode)?;
 
         if api_resp.ok {
             return api_resp
@@ -429,13 +412,7 @@ impl BotClient {
             self.test_segment(),
             file_path
         );
-        let resp = self
-            .inner
-            .http
-            .get(&url)
-            .send()
-            .await
-            .map_err(Error::Http)?;
+        let resp = self.inner.http.get(&url).send().await?;
 
         // The file endpoint answers with an error envelope rather than file
         // bytes when the path has expired or the token is wrong. Reading the
@@ -461,7 +438,7 @@ impl BotClient {
             });
         }
 
-        resp.bytes().await.map_err(Error::Http)
+        Ok(resp.bytes().await?)
     }
 
     // ── Update methods ────────────────────────────────────────────────────────

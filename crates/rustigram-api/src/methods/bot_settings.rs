@@ -587,7 +587,7 @@ impl IntoFuture for SetMyProfilePhoto {
                 serde_json::to_string(&self.photo).map_err(crate::error::Error::Serialization)?;
             let part = Part::text(photo)
                 .mime_str("application/json")
-                .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                .map_err(crate::error::Error::decode)?;
             let form = Form::new().part("photo", part);
             self.client.post_multipart("setMyProfilePhoto", form).await
         })

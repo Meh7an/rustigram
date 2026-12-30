@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+**Network and decode errors no longer print the bot token.** These errors
+included the request URL, and every Bot API URL contains the token. The
+dispatcher logs its errors, so a timeout, a refused connection or an unreadable
+response while polling wrote the token to the log:
+
+```text
+before: HTTP error: error sending request for url (https://api.telegram.org/bot<token>/getUpdates)
+after:  HTTP error: error sending request
+```
+
+Version 0.12.0 and earlier are affected. If your bot's logs are stored or shared
+anywhere others can read them, revoke the token with `/revoke` in
+[@BotFather](https://t.me/BotFather) and use the new one.
+
+No code changes are needed. `is_timeout()` and `is_connect()` work as before;
+only `reqwest::Error::url()` on the inner error now returns `None`.
+
 ### Added
 
 **Three business and story methods can now send a file.**

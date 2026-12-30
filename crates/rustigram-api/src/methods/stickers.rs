@@ -102,7 +102,7 @@ impl IntoFuture for UploadStickerFile {
                     let part = Part::bytes(data)
                         .file_name(filename)
                         .mime_str(&mime_type)
-                        .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                        .map_err(crate::error::Error::decode)?;
                     let fmt = match self.sticker_format {
                         StickerFormat::Static => "static",
                         StickerFormat::Animated => "animated",
@@ -595,7 +595,7 @@ impl IntoFuture for SetStickerSetThumbnail {
                     let part = Part::bytes(data)
                         .file_name(filename)
                         .mime_str(&mime_type)
-                        .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                        .map_err(crate::error::Error::decode)?;
                     let form = Form::new()
                         .text("name", self.name)
                         .text("user_id", self.user_id.to_string())

@@ -996,7 +996,7 @@ impl IntoFuture for SetChatPhoto {
                     let part = Part::bytes(data)
                         .file_name(filename)
                         .mime_str(&mime_type)
-                        .map_err(|e| crate::error::Error::Decode(e.to_string()))?;
+                        .map_err(crate::error::Error::decode)?;
                     let form = Form::new()
                         .text("chat_id", self.chat_id.to_string())
                         .part("photo", part);
