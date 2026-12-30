@@ -268,7 +268,10 @@ macro_rules! simple_sticker_action {
 simple_sticker_action!(
     /// Builder for the [`setStickerPositionInSet`](https://core.telegram.org/bots/api#setstickerpositioninset) method.
     SetStickerPositionInSet,
-    SetStickerPositionInSetParams { sticker: String, position: u32 },
+    SetStickerPositionInSetParams {
+        sticker: String,
+        position: u32
+    },
     "setStickerPositionInSet",
     bool
 );
@@ -305,7 +308,10 @@ impl DeleteStickerFromSet {
 simple_sticker_action!(
     /// Builder for the [`setStickerSetTitle`](https://core.telegram.org/bots/api#setstickersettitle) method.
     SetStickerSetTitle,
-    SetStickerSetTitleParams { name: String, title: String },
+    SetStickerSetTitleParams {
+        name: String,
+        title: String
+    },
     "setStickerSetTitle",
     bool
 );

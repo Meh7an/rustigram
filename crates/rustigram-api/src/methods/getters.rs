@@ -148,7 +148,11 @@ struct GetFileParams {
 }
 simple_getter!(
     /// Builder for the [`getFile`](https://core.telegram.org/bots/api#getfile) method.
-    GetFile, GetFileParams, File, "getFile");
+    GetFile,
+    GetFileParams,
+    File,
+    "getFile"
+);
 impl GetFile {
     pub(crate) fn new(client: BotClient, file_id: impl Into<String>) -> Self {
         Self {

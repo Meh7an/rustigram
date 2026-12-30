@@ -165,16 +165,24 @@ macro_rules! forum_thread_action {
 
 forum_thread_action!(
     /// Builder for the [`closeForumTopic`](https://core.telegram.org/bots/api#closeforumtopic) method.
-    CloseForumTopic, "closeForumTopic");
+    CloseForumTopic,
+    "closeForumTopic"
+);
 forum_thread_action!(
     /// Builder for the [`reopenForumTopic`](https://core.telegram.org/bots/api#reopenforumtopic) method.
-    ReopenForumTopic, "reopenForumTopic");
+    ReopenForumTopic,
+    "reopenForumTopic"
+);
 forum_thread_action!(
     /// Builder for the [`deleteForumTopic`](https://core.telegram.org/bots/api#deleteforumtopic) method.
-    DeleteForumTopic, "deleteForumTopic");
+    DeleteForumTopic,
+    "deleteForumTopic"
+);
 forum_thread_action!(
     /// Builder for the [`unpinAllForumTopicMessages`](https://core.telegram.org/bots/api#unpinallforumtopicmessages) method.
-    UnpinAllForumTopicMessages, "unpinAllForumTopicMessages");
+    UnpinAllForumTopicMessages,
+    "unpinAllForumTopicMessages"
+);
 
 // ─── General forum topic (chat-level) ─────────────────────────────────────────
 
@@ -213,16 +221,24 @@ macro_rules! chat_only_action {
 
 chat_only_action!(
     /// Builder for the [`closeGeneralForumTopic`](https://core.telegram.org/bots/api#closegeneralforumtopic) method.
-    CloseGeneralForumTopic, "closeGeneralForumTopic");
+    CloseGeneralForumTopic,
+    "closeGeneralForumTopic"
+);
 chat_only_action!(
     /// Builder for the [`reopenGeneralForumTopic`](https://core.telegram.org/bots/api#reopengeneralforumtopic) method.
-    ReopenGeneralForumTopic, "reopenGeneralForumTopic");
+    ReopenGeneralForumTopic,
+    "reopenGeneralForumTopic"
+);
 chat_only_action!(
     /// Builder for the [`hideGeneralForumTopic`](https://core.telegram.org/bots/api#hidegeneralforumtopic) method.
-    HideGeneralForumTopic, "hideGeneralForumTopic");
+    HideGeneralForumTopic,
+    "hideGeneralForumTopic"
+);
 chat_only_action!(
     /// Builder for the [`unhideGeneralForumTopic`](https://core.telegram.org/bots/api#unhidegeneralforumtopic) method.
-    UnhideGeneralForumTopic, "unhideGeneralForumTopic");
+    UnhideGeneralForumTopic,
+    "unhideGeneralForumTopic"
+);
 
 // ─── editGeneralForumTopic ────────────────────────────────────────────────────
 
@@ -271,4 +287,6 @@ chat_only_action!(
     ///
     /// Clears all pinned messages in the General forum topic.
     /// Requires the `can_pin_messages` administrator right in the supergroup.
-    UnpinAllGeneralForumTopicMessages, "unpinAllGeneralForumTopicMessages");
+    UnpinAllGeneralForumTopicMessages,
+    "unpinAllGeneralForumTopicMessages"
+);
