@@ -3,6 +3,8 @@
 //! Add [`BotTokenLayer`] to your router once, then declare [`TmaInitData`]
 //! as a handler parameter to get verified, typed initData automatically.
 
+use std::fmt;
+
 pub mod axum;
 pub mod gateway;
 pub mod layer;
@@ -37,5 +39,32 @@ pub(crate) fn init_data_from_headers(headers: &::axum::http::HeaderMap) -> Optio
 /// Injected into every request by [`BotTokenLayer`] and read by [`TmaInitData`]
 /// during extraction. Cloning is cheap — the `Arc` is inside if you need it,
 /// but for most bots a plain `String` is fine.
-#[derive(Debug, Clone)]
+///
+/// The `Debug` output shows a placeholder instead of the token, so logging a
+/// value that holds one does not log the token.
+#[derive(Clone)]
 pub struct BotToken(pub String);
+
+/// Written by hand rather than derived, which would print the bot token.
+impl fmt::Debug for BotToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Destructured without `..`, so that a new field does not compile until
+        // someone decides whether it can be printed.
+        let Self(_) = self;
+        f.debug_tuple("BotToken").field(&"[REDACTED]").finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Anything holding a `BotToken` and deriving `Debug` prints it through this
+    /// impl, so a bot that logs its own state would log the token.
+    #[test]
+    fn a_bot_token_does_not_print_the_token() {
+        let token = BotToken("123456:test-token-for-unit-tests".to_owned());
+
+        assert_eq!(format!("{token:?}"), "BotToken(\"[REDACTED]\")");
+    }
+}

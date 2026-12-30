@@ -1,3 +1,4 @@
+use std::fmt;
 use std::net::SocketAddr;
 
 use axum::extract::{Json, State};
@@ -25,6 +26,9 @@ struct AppState {
 /// bare-address form still works for deployments that rely on network isolation
 /// instead of the token.
 ///
+/// The `Debug` output shows whether a secret token is set, but not the token
+/// itself, so logging a config does not log the secret.
+///
 /// [`Dispatcher::webhook`]: crate::dispatcher::Dispatcher::webhook
 ///
 /// ```rust,ignore
@@ -36,7 +40,7 @@ struct AppState {
 ///     .webhook(WebhookConfig::new(addr).secret_token(&secret))
 ///     .await?;
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct WebhookConfig {
     /// Address to bind the server to.
     pub addr: SocketAddr,
@@ -46,6 +50,19 @@ pub struct WebhookConfig {
     /// [`set_webhook`](rustigram_api::BotClient::set_webhook). When `None`, the
     /// header is not checked at all.
     pub secret_token: Option<String>,
+}
+
+/// Written by hand rather than derived, which would print the webhook secret.
+impl fmt::Debug for WebhookConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Destructured without `..`, so that a new field does not compile until
+        // someone decides whether it can be printed.
+        let Self { addr, secret_token } = self;
+        f.debug_struct("WebhookConfig")
+            .field("addr", addr)
+            .field("secret_token", &secret_token.as_ref().map(|_| "[REDACTED]"))
+            .finish()
+    }
 }
 
 impl WebhookConfig {
@@ -248,6 +265,27 @@ mod tests {
         let configured = WebhookConfig::new(addr).secret_token(SECRET);
         assert_eq!(configured.secret_token.as_deref(), Some(SECRET));
         assert_eq!(configured.addr, addr);
+    }
+
+    /// Anyone who reads the secret in a log can forge webhook requests.
+    ///
+    /// Whether one is set must still show: `None` means requests are not
+    /// authenticated, which is worth seeing in that same log.
+    #[test]
+    fn a_webhook_config_prints_whether_a_secret_is_set_but_not_the_secret() {
+        let addr: SocketAddr = "127.0.0.1:8443".parse().unwrap();
+
+        let configured = WebhookConfig::new(addr).secret_token(SECRET);
+        assert_eq!(
+            format!("{configured:?}"),
+            "WebhookConfig { addr: 127.0.0.1:8443, secret_token: Some(\"[REDACTED]\") }"
+        );
+
+        let bare = WebhookConfig::new(addr);
+        assert_eq!(
+            format!("{bare:?}"),
+            "WebhookConfig { addr: 127.0.0.1:8443, secret_token: None }"
+        );
     }
 
     /// A handler that reports through a channel, so a test can prove an update

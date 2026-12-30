@@ -40,7 +40,12 @@ after:  Telegram API error 502: cannot reach /file/bot123456:[REDACTED]/photos/x
 same goes for any struct of yours that holds one and derives `Debug`. The token
 field shows `[REDACTED]`; read `config.token` if you need the value.
 
-Version 0.12.0 and earlier are affected by both.
+**Printing a `WebhookConfig` or a mini app `BotToken` with `{:?}` no longer shows
+the secret.** Anyone who read the webhook secret in a log could forge webhook
+requests. The secret is now printed as `[REDACTED]`, and a `WebhookConfig`
+without one still prints `None`.
+
+Version 0.12.0 and earlier are affected by all of these.
 
 ### Added
 
