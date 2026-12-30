@@ -1,6 +1,7 @@
 use crate::chat::Location;
 use crate::user::User;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// An incoming inline query sent when a user types `@YourBot something` in any chat.
 ///
@@ -944,7 +945,10 @@ pub struct InputContactMessageContent {
 }
 
 /// An invoice message to send as an inline query result.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// The `Debug` output shows whether a provider token is set, but not the token
+/// itself, so logging an invoice does not log the secret.
+#[derive(Clone, Serialize, Deserialize)]
 pub struct InputInvoiceMessageContent {
     /// Product name (1–32 characters).
     pub title: String,
@@ -1001,6 +1005,65 @@ pub struct InputInvoiceMessageContent {
     /// `true` if the final price depends on the shipping method.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_flexible: Option<bool>,
+}
+
+/// Written by hand rather than derived, which would print the payment provider
+/// token.
+impl fmt::Debug for InputInvoiceMessageContent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Destructured without `..`, so that a new field does not compile until
+        // someone decides whether it can be printed.
+        let Self {
+            title,
+            description,
+            payload,
+            provider_token,
+            currency,
+            prices,
+            max_tip_amount,
+            suggested_tip_amounts,
+            provider_data,
+            photo_url,
+            photo_size,
+            photo_width,
+            photo_height,
+            need_name,
+            need_phone_number,
+            need_email,
+            need_shipping_address,
+            send_phone_number_to_provider,
+            send_email_to_provider,
+            is_flexible,
+        } = self;
+        f.debug_struct("InputInvoiceMessageContent")
+            .field("title", title)
+            .field("description", description)
+            .field("payload", payload)
+            .field(
+                "provider_token",
+                &provider_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("currency", currency)
+            .field("prices", prices)
+            .field("max_tip_amount", max_tip_amount)
+            .field("suggested_tip_amounts", suggested_tip_amounts)
+            .field("provider_data", provider_data)
+            .field("photo_url", photo_url)
+            .field("photo_size", photo_size)
+            .field("photo_width", photo_width)
+            .field("photo_height", photo_height)
+            .field("need_name", need_name)
+            .field("need_phone_number", need_phone_number)
+            .field("need_email", need_email)
+            .field("need_shipping_address", need_shipping_address)
+            .field(
+                "send_phone_number_to_provider",
+                send_phone_number_to_provider,
+            )
+            .field("send_email_to_provider", send_email_to_provider)
+            .field("is_flexible", is_flexible)
+            .finish()
+    }
 }
 
 // ─── Misc ─────────────────────────────────────────────────────────────────────

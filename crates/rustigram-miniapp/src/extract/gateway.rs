@@ -37,6 +37,7 @@
 use axum::http::{HeaderName, HeaderValue, Request};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
+use std::fmt;
 use std::task::{Context, Poll};
 use tower::{Layer, Service};
 
@@ -55,8 +56,21 @@ static GATEWAY_HEADER: HeaderName = HeaderName::from_static("x-tma-gateway");
 pub struct TmaGatewayLayer(pub GatewaySecret);
 
 /// Newtype wrapping the gateway shared secret.
-#[derive(Debug, Clone)]
+///
+/// The `Debug` output shows a placeholder instead of the secret, so logging a
+/// value that holds one does not log the secret.
+#[derive(Clone)]
 pub struct GatewaySecret(pub String);
+
+/// Written by hand rather than derived, which would print the shared secret.
+impl fmt::Debug for GatewaySecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Destructured without `..`, so that a new field does not compile until
+        // someone decides whether it can be printed.
+        let Self(_) = self;
+        f.debug_tuple("GatewaySecret").field(&"[REDACTED]").finish()
+    }
+}
 
 impl<S> Layer<S> for TmaGatewayLayer {
     type Service = TmaGatewayService<S>;
@@ -156,6 +170,15 @@ mod tests {
             .await
             .unwrap();
         String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    /// Anyone who reads the secret in a log can sign requests that the
+    /// downstream trusts.
+    #[test]
+    fn a_gateway_secret_does_not_print_the_secret() {
+        let secret = GatewaySecret(SECRET.to_owned());
+
+        assert_eq!(format!("{secret:?}"), "GatewaySecret(\"[REDACTED]\")");
     }
 
     /// The regression: the layer used to read `X-Telegram-Init-Data`, which

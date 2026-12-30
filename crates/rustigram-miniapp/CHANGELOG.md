@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - The `Debug` output of `BotToken` shows `[REDACTED]` instead of the bot token.
+- The `Debug` output of `GatewaySecret` shows `[REDACTED]` instead of the shared
+  secret that signs the `X-Tma-Gateway` header.
 
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 

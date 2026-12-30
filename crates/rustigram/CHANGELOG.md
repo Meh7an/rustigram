@@ -45,6 +45,13 @@ the secret.** Anyone who read the webhook secret in a log could forge webhook
 requests. The secret is now printed as `[REDACTED]`, and a `WebhookConfig`
 without one still prints `None`.
 
+**Printing a mini app `GatewaySecret` or an `InputInvoiceMessageContent` with
+`{:?}` no longer shows the secret.** Anyone who read the gateway secret in a log
+could sign requests that your SolidStart server trusts. An invoice sent as an
+inline query result printed your payment provider token, and so did the result
+that contains it. Both are now printed as `[REDACTED]`, and an invoice without a
+provider token still prints `None`.
+
 Version 0.12.0 and earlier are affected by all of these.
 
 ### Added
