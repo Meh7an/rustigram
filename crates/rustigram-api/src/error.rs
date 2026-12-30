@@ -8,7 +8,10 @@ pub enum Error {
     Api {
         /// The HTTP error code returned by Telegram.
         error_code: u16,
-        /// Human-readable description of the error.
+        /// Human-readable description of the error, as the server sent it.
+        ///
+        /// If the server repeated the bot token, its secret part is replaced
+        /// with `[REDACTED]`.
         description: String,
         /// If set, the group was migrated to a supergroup with this ID.
         migrate_to_chat_id: Option<i64>,

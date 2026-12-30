@@ -1,13 +1,14 @@
-//! The bot token must never reach error text.
+//! The bot token must never reach error text or `Debug` output.
 //!
 //! Every Bot API URL contains the token, and `reqwest` puts the request URL in
 //! its errors. A bot logs its errors, so an unstripped URL writes the token to
 //! the log on an ordinary network failure, and anyone who can read that log can
-//! control the bot.
+//! control the bot. A server can put it there too, by repeating the request path
+//! in the error text it sends back.
 //!
-//! Each test makes one kind of failure happen for real and reads everything the
-//! resulting error can print: `Display` and `Debug`, on the error itself and on
-//! every link of its source chain. A logger may use any of them.
+//! Each error test makes one kind of failure happen for real and reads
+//! everything the resulting error can print: `Display` and `Debug`, on the error
+//! itself and on every link of its source chain. A logger may use any of them.
 
 mod mock;
 
@@ -63,6 +64,166 @@ fn assert_token_absent(error: &Error) {
         link = current.source();
         depth += 1;
     }
+}
+
+/// Asserts that `error` is the API error whose description is exactly `expected`.
+///
+/// Compared whole, because the server's text is the only diagnostic the caller
+/// gets: removing the token must not remove anything around it.
+fn assert_description(error: &Error, expected: &str) {
+    match error {
+        Error::Api { description, .. } => assert_eq!(description, expected),
+        other => panic!("expected Error::Api, got {other:?}"),
+    }
+}
+
+/// Answers every request with `status` and `body`, on any path.
+async fn client_answered_with(status: u16, body: impl Into<String>) -> (MockServer, BotClient) {
+    let (server, client) = mock::spawn().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(status).set_body_string(body))
+        .mount(&server)
+        .await;
+    (server, client)
+}
+
+// ─── Configuration ───────────────────────────────────────────────────────────
+
+/// A config printed on its own, or as a field of a struct that derives `Debug`.
+///
+/// The whole output is compared, so the other fields must still be there.
+#[test]
+fn a_client_config_does_not_print_the_token() {
+    let config = ClientConfig::new(mock::TOKEN)
+        .expect("the test token is well-formed")
+        .api_base_url("http://localhost:8081")
+        .timeout(Duration::from_secs(60))
+        .max_retries(5)
+        .test_environment(true);
+
+    assert_eq!(
+        format!("{config:?}"),
+        "ClientConfig { token: \"[REDACTED]\", api_base_url: \"http://localhost:8081\", \
+         timeout: 60s, max_retries: 5, test_environment: true }"
+    );
+}
+
+// ─── Text sent back by a server ──────────────────────────────────────────────
+
+/// A failed download answered by a proxy, whose error page repeats the path.
+#[tokio::test]
+async fn an_error_page_repeating_the_path_does_not_print_the_token() {
+    let (_server, client) = client_answered_with(
+        502,
+        format!(
+            "<html>502 Bad Gateway: GET /file/bot{}/photos/x.jpg</html>",
+            mock::TOKEN
+        ),
+    )
+    .await;
+
+    let error = client.download_file("photos/x.jpg").await.unwrap_err();
+
+    assert_token_absent(&error);
+    assert_description(
+        &error,
+        "<html>502 Bad Gateway: GET /file/bot123456:[REDACTED]/photos/x.jpg</html>",
+    );
+}
+
+/// The same page with the colon escaped, as a proxy may write a path. A search
+/// for the token as configured would miss it.
+#[tokio::test]
+async fn an_error_page_with_an_escaped_path_does_not_print_the_token() {
+    let (_server, client) = client_answered_with(
+        502,
+        format!(
+            "cannot reach /file/bot{}/photos/x.jpg",
+            mock::TOKEN.replace(':', "%3A")
+        ),
+    )
+    .await;
+
+    let error = client.download_file("photos/x.jpg").await.unwrap_err();
+
+    assert_token_absent(&error);
+    assert_description(
+        &error,
+        "cannot reach /file/bot123456%3A[REDACTED]/photos/x.jpg",
+    );
+}
+
+/// A token with no secret part leaves server text alone.
+///
+/// `ClientConfig::new` refuses such a token, but the field is public and can be
+/// changed afterwards. Replacing an empty string would put the placeholder
+/// between every two characters.
+#[tokio::test]
+async fn a_token_without_a_secret_does_not_garble_server_text() {
+    let server = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(502).set_body_string("502 Bad Gateway"))
+        .mount(&server)
+        .await;
+    let mut config = ClientConfig::new(mock::TOKEN)
+        .expect("the test token is well-formed")
+        .api_base_url(server.uri());
+    config.token = "123456:".to_owned();
+    let client = BotClient::new(config).expect("client builds");
+
+    let error = client.download_file("photos/x.jpg").await.unwrap_err();
+
+    assert_description(&error, "502 Bad Gateway");
+}
+
+/// A client whose every call fails with an error envelope, not an error page,
+/// and whose description repeats the path.
+///
+/// The three send paths each build their error separately, so each has its own
+/// test below.
+async fn client_refused_by_path() -> (MockServer, BotClient) {
+    let envelope = serde_json::json!({
+        "ok": false,
+        "error_code": 404,
+        "description": format!("Not Found: no route for /bot{}/x", mock::TOKEN),
+    });
+    client_answered_with(404, envelope.to_string()).await
+}
+
+/// What [`client_refused_by_path`] must report.
+const REFUSED_BY_PATH: &str = "Not Found: no route for /bot123456:[REDACTED]/x";
+
+#[tokio::test]
+async fn a_json_call_refused_by_path_does_not_print_the_token() {
+    let (_server, client) = client_refused_by_path().await;
+
+    let error = client.get_updates().await.unwrap_err();
+
+    assert_token_absent(&error);
+    assert_description(&error, REFUSED_BY_PATH);
+}
+
+#[tokio::test]
+async fn an_upload_refused_by_path_does_not_print_the_token() {
+    let (_server, client) = client_refused_by_path().await;
+
+    let error = client
+        .send_photo(42_i64, mock::fixtures::uploaded_file())
+        .await
+        .unwrap_err();
+
+    assert_token_absent(&error);
+    assert_description(&error, REFUSED_BY_PATH);
+}
+
+#[tokio::test]
+async fn a_download_refused_by_path_does_not_print_the_token() {
+    let (_server, client) = client_refused_by_path().await;
+
+    let error = client.download_file("photos/x.jpg").await.unwrap_err();
+
+    assert_token_absent(&error);
+    assert_description(&error, REFUSED_BY_PATH);
 }
 
 // ─── Decode failures ─────────────────────────────────────────────────────────

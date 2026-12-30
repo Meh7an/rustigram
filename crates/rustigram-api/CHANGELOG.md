@@ -20,6 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `is_timeout()`, `is_connect()` and the source chain are unchanged.
   `reqwest::Error::url()` on the inner error now returns `None`.
 
+- `Error::Api` no longer contains the bot token when the server repeats it.
+
+  `description` is text from the server, and for a failed `download_file` it can
+  be a whole error page. A proxy or a local Bot API server may repeat the
+  request path there, and the path contains the token. `post_json`,
+  `post_multipart` and `download_file` now replace the token's secret part with
+  `[REDACTED]`. The rest of the text is unchanged.
+
+- The `Debug` output of `ClientConfig` shows `[REDACTED]` instead of the bot
+  token. The other fields are printed as before.
+
 ### Added
 
 - `SetBusinessAccountProfilePhoto::upload`, `PostStory::upload` and

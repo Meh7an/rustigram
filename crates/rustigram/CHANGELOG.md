@@ -26,6 +26,22 @@ anywhere others can read them, revoke the token with `/revoke` in
 No code changes are needed. `is_timeout()` and `is_connect()` work as before;
 only `reqwest::Error::url()` on the inner error now returns `None`.
 
+**API errors no longer print the bot token when a server repeats it.** A proxy
+or a local Bot API server may put the request path in its error text, which
+becomes the `description` of `Error::Api`. The token's secret part is now
+replaced, and the rest of the text is kept:
+
+```text
+before: Telegram API error 502: cannot reach /file/bot123456:<secret>/photos/x.jpg
+after:  Telegram API error 502: cannot reach /file/bot123456:[REDACTED]/photos/x.jpg
+```
+
+**Printing a `ClientConfig` with `{:?}` no longer shows the bot token.** The
+same goes for any struct of yours that holds one and derives `Debug`. The token
+field shows `[REDACTED]`; read `config.token` if you need the value.
+
+Version 0.12.0 and earlier are affected by both.
+
 ### Added
 
 **Three business and story methods can now send a file.**

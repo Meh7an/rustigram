@@ -1,3 +1,4 @@
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -49,11 +50,17 @@ struct ResponseParameters {
 
 // ─── ClientConfig ─────────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone)]
+/// Printed wherever the bot token would otherwise appear.
+const REDACTED: &str = "[REDACTED]";
+
+#[derive(Clone)]
 /// Configuration for [`BotClient`].
 ///
 /// Use the builder methods to customise behaviour, then pass the config to
 /// [`BotClient::new`].
+///
+/// The `Debug` output shows a placeholder instead of the token, so logging a
+/// config does not log the token.
 ///
 /// # Example
 ///
@@ -81,6 +88,28 @@ pub struct ClientConfig {
     ///
     /// See [`ClientConfig::test_environment`].
     pub test_environment: bool,
+}
+
+/// Written by hand rather than derived, which would print the bot token.
+impl fmt::Debug for ClientConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Destructured without `..`, so that a new field does not compile until
+        // someone decides whether it can be printed.
+        let Self {
+            token: _,
+            api_base_url,
+            timeout,
+            max_retries,
+            test_environment,
+        } = self;
+        f.debug_struct("ClientConfig")
+            .field("token", &REDACTED)
+            .field("api_base_url", api_base_url)
+            .field("timeout", timeout)
+            .field("max_retries", max_retries)
+            .field("test_environment", test_environment)
+            .finish()
+    }
 }
 
 impl ClientConfig {
@@ -266,6 +295,27 @@ impl BotClient {
         }
     }
 
+    /// Removes the bot token from text sent back by a server.
+    ///
+    /// A proxy or a local Bot API server may repeat the request path in its
+    /// error text, and the path contains the token. All server text that goes
+    /// into an [`Error`] must pass through here.
+    ///
+    /// Only the part after the colon is replaced. The part before it is the
+    /// bot's public ID, and the colon itself may come back escaped as `%3A`, so
+    /// searching for the whole token would miss it.
+    fn redact_token(&self, text: &str) -> String {
+        let token = self.token();
+        let secret = token.split_once(':').map_or(token, |(_, secret)| secret);
+        // `ClientConfig::token` is public, so it can be changed to something
+        // `ClientConfig::new` would refuse. An empty pattern matches between
+        // every two characters and would make the text unreadable.
+        if secret.is_empty() {
+            return text.to_owned();
+        }
+        text.replace(secret, REDACTED)
+    }
+
     /// Sends a JSON POST request to a Bot API method and deserialises the result.
     ///
     /// Automatically retries on HTTP 429 (flood control) up to `max_retries`
@@ -308,9 +358,10 @@ impl BotClient {
             }
 
             let error_code = api_resp.error_code.unwrap_or(0);
-            let description = api_resp
-                .description
-                .unwrap_or_else(|| "Unknown error".to_owned());
+            let description = api_resp.description.map_or_else(
+                || "Unknown error".to_owned(),
+                |text| self.redact_token(&text),
+            );
             let retry_after = api_resp.parameters.as_ref().and_then(|p| p.retry_after);
             let migrate_to_chat_id = api_resp
                 .parameters
@@ -369,9 +420,10 @@ impl BotClient {
         }
 
         let error_code = api_resp.error_code.unwrap_or(0);
-        let description = api_resp
-            .description
-            .unwrap_or_else(|| "Unknown error".to_owned());
+        let description = api_resp.description.map_or_else(
+            || "Unknown error".to_owned(),
+            |text| self.redact_token(&text),
+        );
         let retry_after = api_resp.parameters.as_ref().and_then(|p| p.retry_after);
         let migrate_to_chat_id = api_resp
             .parameters
@@ -432,7 +484,8 @@ impl BotClient {
                     .as_ref()
                     .and_then(|e| e.error_code)
                     .unwrap_or_else(|| status.as_u16()),
-                description: envelope.and_then(|e| e.description).unwrap_or(body),
+                description: self
+                    .redact_token(&envelope.and_then(|e| e.description).unwrap_or(body)),
                 migrate_to_chat_id: None,
                 retry_after: None,
             });
