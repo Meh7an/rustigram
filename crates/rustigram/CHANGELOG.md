@@ -108,6 +108,17 @@ Both the method URL and the file-download URL gain the segment. Off by default,
 and orthogonal to `api_base_url` — a local Bot API server serves the test
 environment on the same path, so the two combine.
 
+### Fixed
+
+**One undecodable update no longer stops a polling bot.** An update using
+something newer than this version supports failed the whole `getUpdates` batch,
+which ended `Dispatcher::polling`. The offset never advanced, so a restarted bot
+was handed the same update and stopped again. Bot API 10.4 made this reachable by
+any user: a message containing a bank card number was enough.
+
+Such an update is now logged as an error with its `update_id` and skipped, and
+the rest of the batch is delivered. The skipped update does not reach a handler.
+A response that is not valid JSON still ends the loop.
 
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 

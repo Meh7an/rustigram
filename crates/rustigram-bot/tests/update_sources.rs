@@ -46,6 +46,28 @@ fn batch(ids: &[i64]) -> Value {
     json!({ "ok": true, "result": updates })
 }
 
+/// A message update whose text carries one entity of the given kind.
+fn update_with_entity(id: i64, kind: &str) -> Value {
+    json!({
+        "update_id": id,
+        "message": {
+            "message_id": 1, "date": 1_700_000_000,
+            "chat": { "id": 42, "type": "private" },
+            "from": { "id": 7, "is_bot": false, "first_name": "T" },
+            "text": "4242 4242 4242 4242",
+            "entities": [{ "type": kind, "offset": 0, "length": 19 }]
+        }
+    })
+}
+
+/// An update no version of this crate can decode, but whose id is readable.
+///
+/// The entity kind is invented rather than borrowed from a newer Bot API, so
+/// these tests keep testing the skip once that version is supported.
+fn undecodable(id: i64) -> Value {
+    update_with_entity(id, "kind_no_bot_api_version_has")
+}
+
 /// Answers `getUpdates` with each body in turn, repeating the last one forever.
 ///
 /// Registration order matters: wiremock prefers the mock mounted first among
@@ -151,6 +173,68 @@ async fn the_offset_follows_the_last_update_in_the_batch() {
     );
 }
 
+/// One undecodable update costs only itself, not the batch around it.
+///
+/// Before 0.12.1 the whole batch failed to decode, and the updates either side
+/// of the bad one were lost with it.
+#[tokio::test]
+async fn an_undecodable_update_is_skipped_and_its_neighbours_survive() {
+    let mut mixed = batch(&[10, 12]);
+    mixed["result"]
+        .as_array_mut()
+        .expect("the batch is an array")
+        .insert(1, undecodable(11));
+    let server = script(vec![mixed, batch(&[])]).await;
+    let mut poller = LongPoller::new(client_for(&server.uri()));
+
+    let updates = poller.next_batch().await.expect("the batch survives");
+    let ids: Vec<i64> = updates.iter().map(|u| u.update_id).collect();
+    assert_eq!(ids, vec![10, 12], "only the undecodable update is dropped");
+
+    poller.next_batch().await.expect("an empty batch arrives");
+    assert_eq!(offsets(&server).await, vec![None, Some(13)]);
+}
+
+/// The offset moves past an undecodable update even when it ends the batch.
+///
+/// Following the last *decoded* update instead would ask for the bad one again
+/// on every call, forever.
+#[tokio::test]
+async fn the_offset_moves_past_a_trailing_undecodable_update() {
+    let server = script(vec![
+        json!({ "ok": true, "result": [undecodable(10)] }),
+        batch(&[]),
+    ])
+    .await;
+    let mut poller = LongPoller::new(client_for(&server.uri()));
+
+    let updates = poller.next_batch().await.expect("the batch survives");
+    assert!(updates.is_empty());
+
+    poller.next_batch().await.expect("an empty batch arrives");
+    assert_eq!(
+        offsets(&server).await,
+        vec![None, Some(11)],
+        "the skipped update must be acknowledged"
+    );
+}
+
+/// A batch with no readable `update_id` is still an error.
+///
+/// There is nothing to acknowledge, so skipping it would fetch the same batch
+/// again immediately and spin.
+#[tokio::test]
+async fn a_batch_without_any_update_id_is_an_error() {
+    let server = script(vec![json!({ "ok": true, "result": [{ "message": {} }] })]).await;
+    let mut poller = LongPoller::new(client_for(&server.uri()));
+
+    let outcome = poller.next_batch().await;
+    assert!(
+        matches!(outcome, Err(BotError::Api(rustigram_api::Error::Decode(_)))),
+        "expected a decode error, got {outcome:?}"
+    );
+}
+
 // ─── The polling loop ────────────────────────────────────────────────────────
 
 /// Runs `polling()` with a deadline, since it only returns on a fatal error.
@@ -221,10 +305,9 @@ async fn a_fatal_error_ends_the_polling_loop() {
 
 /// A malformed body is fatal, which is the current behaviour and a real choice.
 ///
-/// An unknown update kind decodes as an error rather than being skipped, so one
-/// update Telegram adds tomorrow stops the bot. That is defensible — silently
-/// dropping updates is worse — but it is a decision, and pinning it here makes
-/// changing it deliberate rather than accidental.
+/// A single undecodable update is skipped, but a response that is not JSON says
+/// nothing about which updates it held, so there is nothing to skip. Pinned
+/// here so that changing it is deliberate rather than accidental.
 #[tokio::test]
 async fn a_decode_error_is_fatal() {
     let server = MockServer::start().await;
@@ -246,6 +329,35 @@ async fn a_decode_error_is_fatal() {
         1,
         "a decode error must not be retried"
     );
+}
+
+/// A message containing a bank card number does not stop the bot.
+///
+/// The case that prompted the skip: Bot API 10.4 added this entity kind, so any
+/// user could end the polling loop by typing a card number.
+#[tokio::test]
+async fn a_bank_card_number_does_not_end_the_polling_loop() {
+    let server = script(vec![
+        json!({ "ok": true, "result": [update_with_entity(10, "bank_card_number")] }),
+        batch(&[11]),
+        json!({ "ok": false, "error_code": 401, "description": "Unauthorized" }),
+    ])
+    .await;
+
+    let dispatcher = Dispatcher::builder(client_without_retries(&server.uri())).build();
+    let outcome = poll_until_fatal(dispatcher).await;
+
+    assert!(
+        matches!(
+            outcome,
+            Err(BotError::Api(rustigram_api::Error::Api {
+                error_code: 401,
+                ..
+            }))
+        ),
+        "only the 401 should end the loop, got {outcome:?}"
+    );
+    assert_eq!(offsets(&server).await, vec![None, Some(11), Some(12)]);
 }
 
 /// Polled updates are dispatched, not merely fetched.

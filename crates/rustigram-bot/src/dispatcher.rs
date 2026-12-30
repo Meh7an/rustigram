@@ -155,6 +155,9 @@ impl Dispatcher {
     /// honour the `retry_after` value from Telegram. Only non-recoverable
     /// errors (invalid token, unexpected API error) propagate to the caller.
     ///
+    /// An update this version cannot decode is logged as an error and skipped,
+    /// so it never reaches a handler.
+    ///
     /// # Errors
     ///
     /// Returns a [`BotError`] on unrecoverable failure.

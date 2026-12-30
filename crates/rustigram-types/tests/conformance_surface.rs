@@ -125,6 +125,12 @@ const UNTYPED_ALLOWLIST: &[(&str, &str, &str)] = &[
         ") -> serde_json::Value {",
         "The return of that same private helper.",
     ),
+    (
+        "update_listener/polling.rs",
+        "use serde_json::Value;",
+        "Holds each polled update until it is decoded, so one that fails can be \
+         skipped by its id. Private to the poller; callers only see `Update`.",
+    ),
 ];
 
 /// No `serde_json::Value` appears outside the allowlist.
