@@ -135,6 +135,9 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             security-events: write
+            # audit-check reports findings as a check run. Without this, a mere
+            # warning such as a yanked crate fails the job.
+            checks: write
         steps:
             - uses: actions/checkout@v6
             - uses: rustsec/audit-check@v2
