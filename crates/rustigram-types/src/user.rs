@@ -321,7 +321,19 @@ pub struct BotShortDescription {
 ///
 /// Used by [`setMyDefaultAdministratorRights`](https://core.telegram.org/bots/api#setmydefaultadministratorrights)
 /// and [`getMyDefaultAdministratorRights`](https://core.telegram.org/bots/api#getmydefaultadministratorrights).
+///
+/// ```rust
+/// use rustigram_types::user::ChatAdministratorRights;
+///
+/// let rights = ChatAdministratorRights::new()
+///     .can_delete_messages(true)
+///     .can_pin_messages(true);
+/// ```
+///
+/// `#[non_exhaustive]`: build one with [`ChatAdministratorRights::new`], so that
+/// Bot API field additions stay non-breaking.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ChatAdministratorRights {
     /// `true` if the user's presence in the chat is hidden.
     pub is_anonymous: bool,
@@ -363,6 +375,133 @@ pub struct ChatAdministratorRights {
     /// `true` if the administrator can edit the tags of regular members; groups and supergroups only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub can_manage_tags: Option<bool>,
+}
+
+impl ChatAdministratorRights {
+    /// Creates a set of rights that grants none.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Hides the administrator's presence in the chat.
+    #[must_use]
+    pub fn is_anonymous(mut self, v: bool) -> Self {
+        self.is_anonymous = v;
+        self
+    }
+
+    /// Allows access to the chat event log, the boost list and similar.
+    #[must_use]
+    pub fn can_manage_chat(mut self, v: bool) -> Self {
+        self.can_manage_chat = v;
+        self
+    }
+
+    /// Allows deleting messages of other users.
+    #[must_use]
+    pub fn can_delete_messages(mut self, v: bool) -> Self {
+        self.can_delete_messages = v;
+        self
+    }
+
+    /// Allows managing video chats.
+    #[must_use]
+    pub fn can_manage_video_chats(mut self, v: bool) -> Self {
+        self.can_manage_video_chats = v;
+        self
+    }
+
+    /// Allows restricting, banning and unbanning members.
+    #[must_use]
+    pub fn can_restrict_members(mut self, v: bool) -> Self {
+        self.can_restrict_members = v;
+        self
+    }
+
+    /// Allows promoting members to administrators.
+    #[must_use]
+    pub fn can_promote_members(mut self, v: bool) -> Self {
+        self.can_promote_members = v;
+        self
+    }
+
+    /// Allows changing the chat title, photo and other settings.
+    #[must_use]
+    pub fn can_change_info(mut self, v: bool) -> Self {
+        self.can_change_info = v;
+        self
+    }
+
+    /// Allows inviting new users.
+    #[must_use]
+    pub fn can_invite_users(mut self, v: bool) -> Self {
+        self.can_invite_users = v;
+        self
+    }
+
+    /// Allows posting stories.
+    #[must_use]
+    pub fn can_post_stories(mut self, v: bool) -> Self {
+        self.can_post_stories = v;
+        self
+    }
+
+    /// Allows editing stories posted by other users.
+    #[must_use]
+    pub fn can_edit_stories(mut self, v: bool) -> Self {
+        self.can_edit_stories = v;
+        self
+    }
+
+    /// Allows deleting stories posted by other users.
+    #[must_use]
+    pub fn can_delete_stories(mut self, v: bool) -> Self {
+        self.can_delete_stories = v;
+        self
+    }
+
+    /// Allows posting messages; channels only.
+    #[must_use]
+    pub fn can_post_messages(mut self, v: bool) -> Self {
+        self.can_post_messages = Some(v);
+        self
+    }
+
+    /// Allows editing messages of other users and pinning messages; channels only.
+    #[must_use]
+    pub fn can_edit_messages(mut self, v: bool) -> Self {
+        self.can_edit_messages = Some(v);
+        self
+    }
+
+    /// Allows pinning messages; groups and supergroups only.
+    #[must_use]
+    pub fn can_pin_messages(mut self, v: bool) -> Self {
+        self.can_pin_messages = Some(v);
+        self
+    }
+
+    /// Allows managing forum topics; supergroups only.
+    #[must_use]
+    pub fn can_manage_topics(mut self, v: bool) -> Self {
+        self.can_manage_topics = Some(v);
+        self
+    }
+
+    /// Allows managing direct messages and declining suggested posts; channels only.
+    #[must_use]
+    pub fn can_manage_direct_messages(mut self, v: bool) -> Self {
+        self.can_manage_direct_messages = Some(v);
+        self
+    }
+
+    /// Allows editing the tags of regular members; groups and supergroups only.
+    #[must_use]
+    pub fn can_manage_tags(mut self, v: bool) -> Self {
+        self.can_manage_tags = Some(v);
+        self
+    }
 }
 
 /// Describes the access settings of a bot.

@@ -381,7 +381,11 @@ pub struct ChatLocation {
 }
 
 /// Geographic point on the map.
+///
+/// `#[non_exhaustive]`: build one with [`Location::new`], so that Bot API field
+/// additions stay non-breaking.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Location {
     /// Latitude as defined by the sender.
     pub latitude: f64,
@@ -400,6 +404,49 @@ pub struct Location {
     /// Maximum distance in metres for proximity alerts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub proximity_alert_radius: Option<u32>,
+}
+
+impl Location {
+    /// Creates a point from its latitude and longitude, in degrees.
+    #[must_use]
+    pub fn new(latitude: f64, longitude: f64) -> Self {
+        Self {
+            latitude,
+            longitude,
+            horizontal_accuracy: None,
+            live_period: None,
+            heading: None,
+            proximity_alert_radius: None,
+        }
+    }
+
+    /// Sets the radius of uncertainty, in metres; 0–1500.
+    #[must_use]
+    pub fn horizontal_accuracy(mut self, metres: f64) -> Self {
+        self.horizontal_accuracy = Some(metres);
+        self
+    }
+
+    /// Sets how long the location can be updated, in seconds.
+    #[must_use]
+    pub fn live_period(mut self, seconds: u32) -> Self {
+        self.live_period = Some(seconds);
+        self
+    }
+
+    /// Sets the direction of movement, in degrees; 1–360.
+    #[must_use]
+    pub fn heading(mut self, degrees: u16) -> Self {
+        self.heading = Some(degrees);
+        self
+    }
+
+    /// Sets the maximum distance for proximity alerts, in metres.
+    #[must_use]
+    pub fn proximity_alert_radius(mut self, metres: u32) -> Self {
+        self.proximity_alert_radius = Some(metres);
+        self
+    }
 }
 
 /// Represents a venue.

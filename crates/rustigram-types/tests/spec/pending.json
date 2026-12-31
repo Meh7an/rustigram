@@ -1,20 +1,4 @@
 {
-  "M2.2": {
-    "about": "Keyboards, and types that are painful to build",
-    "types": ["DisabledButton"],
-    "fields": [
-      "InlineKeyboardButton.disabled",
-      "InlineKeyboardMarkup.force_reply",
-      "ReplyKeyboardMarkup.force_reply"
-    ],
-    "undefined_parameters": [
-      "sendChecklist.direct_messages_topic_id",
-      "sendChecklist.suggested_post_parameters",
-      "sendGame.direct_messages_topic_id",
-      "sendPoll.direct_messages_topic_id",
-      "sendPoll.suggested_post_parameters"
-    ]
-  },
   "M3.1": {
     "about": "Send ephemeral messages the new way",
     "types": ["EphemeralMessageParameters"],

@@ -120,13 +120,17 @@ pub fn bot_command() -> BotCommand {
 // matters, and a JSON body survives a Bot API field addition.
 
 use rustigram_types::inline::InlineQueryResultsButton;
-use rustigram_types::keyboard::{InlineKeyboardMarkup, MenuButton, ReplyMarkup};
+use rustigram_types::keyboard::{InlineKeyboardMarkup, MenuButton};
 use rustigram_types::message::ReactionType;
 use rustigram_types::poll::InputPollMedia;
 use rustigram_types::sticker::{MaskPosition, StickerType};
 use rustigram_types::suggested_post::SuggestedPostParameters;
 use rustigram_types::user::BotCommandScope;
 
+/// The one markup every `.reply_markup()` accepts.
+///
+/// Some methods take any markup and some only this one, so the sweep passes it
+/// as it is. A setter that needs it wrapped in `ReplyMarkup` stops compiling.
 pub fn inline_keyboard() -> InlineKeyboardMarkup {
     build(json!({ "inline_keyboard": [] }))
 }
@@ -141,11 +145,6 @@ pub fn command_scope() -> BotCommandScope {
 
 pub fn menu_button() -> MenuButton {
     build(json!({ "type": "default" }))
-}
-
-/// `ReplyMarkup` has no `From<InlineKeyboardMarkup>`, so the variant is named.
-pub fn reply_markup() -> ReplyMarkup {
-    ReplyMarkup::InlineKeyboard(inline_keyboard())
 }
 
 pub fn results_button() -> InlineQueryResultsButton {

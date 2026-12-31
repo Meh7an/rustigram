@@ -563,13 +563,15 @@ fn no_media_builder_shadows_a_shared_option() {
     let source = include_str!("../src/methods/sending.rs");
 
     let shared: Vec<&str> = source
-        .split("pub struct MediaSendOptions {")
+        .split("\nstruct MediaSendOptions {")
         .nth(1)
         .and_then(|s| s.split("\n}").next())
         .expect("the MediaSendOptions declaration")
         .lines()
-        .filter_map(|l| l.trim().strip_prefix("pub "))
-        .filter_map(|l| l.split(':').next())
+        .map(str::trim)
+        .filter(|l| !l.starts_with("//"))
+        .filter_map(|l| l.split_once(':'))
+        .map(|(field, _)| field)
         .collect();
     assert!(
         shared.len() > 10,

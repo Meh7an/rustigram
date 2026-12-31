@@ -177,15 +177,28 @@ fn chat_id_resolves_numbers_and_usernames() {
     resolves_to::<ChatId>(r#""@rustigram""#, "Username");
 }
 
-/// `ReplyMarkup`'s four variants each have a distinct required field, so none
-/// can shadow another. Pinned because adding a variant with an all-optional
-/// body would break that silently.
+/// `ReplyMarkup`'s four variants each have a distinct required field. Pinned
+/// because adding a variant with an all-optional body would match everything
+/// after it.
 #[test]
 fn reply_markup_resolves_every_variant() {
     resolves_to::<ReplyMarkup>(r#"{"inline_keyboard":[]}"#, "InlineKeyboard");
     resolves_to::<ReplyMarkup>(r#"{"keyboard":[]}"#, "ReplyKeyboard");
     resolves_to::<ReplyMarkup>(r#"{"remove_keyboard":true}"#, "Remove");
     resolves_to::<ReplyMarkup>(r#"{"force_reply":true}"#, "ForceReply");
+}
+
+/// A keyboard with `force_reply` set is still a keyboard.
+///
+/// Both keyboards carry the one field `ForceReply` requires, so that variant
+/// would match them too, and the buttons would be lost.
+#[test]
+fn a_keyboard_with_force_reply_keeps_its_buttons() {
+    resolves_to::<ReplyMarkup>(
+        r#"{"inline_keyboard":[],"force_reply":true}"#,
+        "InlineKeyboard",
+    );
+    resolves_to::<ReplyMarkup>(r#"{"keyboard":[],"force_reply":true}"#, "ReplyKeyboard");
 }
 
 /// Every untagged enum in the crate is covered by a test above.

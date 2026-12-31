@@ -51,7 +51,11 @@ pub struct ChatMemberOwner {
 }
 
 /// Chat administrator.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ChatMemberAdministrator {
     /// The user.
     pub user: User,

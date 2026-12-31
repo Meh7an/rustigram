@@ -160,18 +160,7 @@ impl SendMessage {
     }
     /// Convenience shortcut for `reply_parameters` — sets the reply-to message ID.
     pub fn reply_to(mut self, message_id: i64) -> Self {
-        self.params.reply_parameters = Some(ReplyParameters {
-            message_id: Some(message_id),
-            ephemeral_message_id: None,
-            chat_id: None,
-            allow_sending_without_reply: None,
-            quote: None,
-            quote_parse_mode: None,
-            quote_entities: None,
-            quote_position: None,
-            poll_option_id: None,
-            checklist_task_id: None,
-        });
+        self.params.reply_parameters = Some(ReplyParameters::new(message_id));
         self
     }
     /// Convenience shortcut for `reply_parameters` — replies to an ephemeral message.
@@ -179,18 +168,7 @@ impl SendMessage {
     /// A reply to an ephemeral message must itself be sent as an ephemeral
     /// message (see [`receiver_user_id`](Self::receiver_user_id)).
     pub fn reply_to_ephemeral(mut self, ephemeral_message_id: i64) -> Self {
-        self.params.reply_parameters = Some(ReplyParameters {
-            message_id: None,
-            ephemeral_message_id: Some(ephemeral_message_id),
-            chat_id: None,
-            allow_sending_without_reply: None,
-            quote: None,
-            quote_parse_mode: None,
-            quote_entities: None,
-            quote_position: None,
-            poll_option_id: None,
-            checklist_task_id: None,
-        });
+        self.params.reply_parameters = Some(ReplyParameters::ephemeral(ephemeral_message_id));
         self
     }
     /// Attaches a reply markup (inline keyboard, reply keyboard, etc.).
@@ -977,8 +955,6 @@ struct SendPollParams {
     question_entities: Option<Vec<rustigram_types::message::MessageEntity>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     message_thread_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    direct_messages_topic_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "type")]
     poll_type: Option<rustigram_types::poll::PollType>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1022,8 +998,6 @@ struct SendPollParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     reply_markup: Option<ReplyMarkup>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    suggested_post_parameters: Option<SuggestedPostParameters>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     members_only: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     country_codes: Option<Vec<String>>,
@@ -1061,7 +1035,6 @@ impl SendPoll {
                 question_parse_mode: None,
                 question_entities: None,
                 message_thread_id: None,
-                direct_messages_topic_id: None,
                 poll_type: None,
                 is_anonymous: None,
                 allows_multiple_answers: None,
@@ -1083,7 +1056,6 @@ impl SendPoll {
                 protect_content: None,
                 reply_parameters: None,
                 reply_markup: None,
-                suggested_post_parameters: None,
                 members_only: None,
                 country_codes: None,
                 media: None,
@@ -1097,11 +1069,6 @@ impl SendPoll {
     /// Forum topic thread ID.
     pub fn message_thread_id(mut self, id: i64) -> Self {
         self.params.message_thread_id = Some(id);
-        self
-    }
-    /// Identifier of a direct messages chat topic.
-    pub fn direct_messages_topic_id(mut self, id: i64) -> Self {
-        self.params.direct_messages_topic_id = Some(id);
         self
     }
     /// Sets whether the poll is anonymous.
@@ -1202,11 +1169,6 @@ impl SendPoll {
     /// Attaches a reply markup (inline keyboard, reply keyboard, etc.).
     pub fn reply_markup(mut self, m: impl Into<ReplyMarkup>) -> Self {
         self.params.reply_markup = Some(m.into());
-        self
-    }
-    /// Suggested post parameters for channel direct messages chats.
-    pub fn suggested_post_parameters(mut self, params: SuggestedPostParameters) -> Self {
-        self.params.suggested_post_parameters = Some(params);
         self
     }
     /// Pass `true` to limit voting to users who have been members of the chat for more than
@@ -1417,44 +1379,24 @@ fn apply_media_opts(mut form: Form, opts: &MediaSendOptions) -> Form {
 
 /// Common optional parameters shared by most media-send methods.
 #[derive(Default)]
-pub struct MediaSendOptions {
-    /// Business connection ID for sending on behalf of a business account.
-    pub business_connection_id: Option<String>,
-    /// Forum topic thread ID.
-    pub message_thread_id: Option<i64>,
-    /// Identifier of a direct messages chat topic.
-    pub direct_messages_topic_id: Option<i64>,
-    /// Sets the caption (0–1024 characters) for media messages.
-    pub caption: Option<String>,
-    /// Parse mode for the caption.
-    pub parse_mode: Option<ParseMode>,
-    /// Special entities in the caption.
-    pub caption_entities: Option<Vec<rustigram_types::message::MessageEntity>>,
-    /// Shows the caption above the media instead of below it.
-    pub show_caption_above_media: Option<bool>,
-    /// Marks the media as a spoiler — blurs it until the user taps to reveal.
-    pub has_spoiler: Option<bool>,
-    /// Sends the message silently — the recipient receives no notification sound.
-    pub disable_notification: Option<bool>,
-    /// Protects the message from being forwarded or saved.
-    pub protect_content: Option<bool>,
-    /// Allows sending to large audiences at the cost of Telegram Stars.
-    pub allow_paid_broadcast: Option<bool>,
-    /// Attaches a message effect (animated emoji reaction) to the message.
-    pub message_effect_id: Option<String>,
-    /// Reply parameters for this message.
-    pub reply_parameters: Option<ReplyParameters>,
-    /// Reply markup attached to the message.
-    pub reply_markup: Option<ReplyMarkup>,
-    /// Suggested post parameters for channel direct messages chats.
-    pub suggested_post_parameters: Option<SuggestedPostParameters>,
-    /// For outgoing ephemeral messages — identifier of the user who will
-    /// receive the message; group and supergroup chats only. Delivery is not
-    /// guaranteed, especially if the user is offline.
-    pub receiver_user_id: Option<i64>,
-    /// For outgoing ephemeral messages — identifier of the callback query
-    /// that triggered the message, if any.
-    pub callback_query_id: Option<String>,
+struct MediaSendOptions {
+    business_connection_id: Option<String>,
+    message_thread_id: Option<i64>,
+    direct_messages_topic_id: Option<i64>,
+    caption: Option<String>,
+    parse_mode: Option<ParseMode>,
+    caption_entities: Option<Vec<rustigram_types::message::MessageEntity>>,
+    show_caption_above_media: Option<bool>,
+    has_spoiler: Option<bool>,
+    disable_notification: Option<bool>,
+    protect_content: Option<bool>,
+    allow_paid_broadcast: Option<bool>,
+    message_effect_id: Option<String>,
+    reply_parameters: Option<ReplyParameters>,
+    reply_markup: Option<ReplyMarkup>,
+    suggested_post_parameters: Option<SuggestedPostParameters>,
+    receiver_user_id: Option<i64>,
+    callback_query_id: Option<String>,
 }
 
 /// Builds the JSON body for a simple (non-file-upload) part of a media send.
@@ -2817,8 +2759,6 @@ struct SendGameParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     message_thread_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    direct_messages_topic_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     disable_notification: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     protect_content: Option<bool>,
@@ -2850,7 +2790,6 @@ impl SendGame {
                 game_short_name: game_short_name.into(),
                 business_connection_id: None,
                 message_thread_id: None,
-                direct_messages_topic_id: None,
                 disable_notification: None,
                 protect_content: None,
                 reply_parameters: None,
@@ -2868,11 +2807,6 @@ impl SendGame {
     /// Forum topic thread ID.
     pub fn message_thread_id(mut self, id: i64) -> Self {
         self.params.message_thread_id = Some(id);
-        self
-    }
-    /// Identifier of a direct messages chat topic.
-    pub fn direct_messages_topic_id(mut self, id: i64) -> Self {
-        self.params.direct_messages_topic_id = Some(id);
         self
     }
     /// Sends the message silently — the recipient receives no notification sound.
@@ -2917,8 +2851,6 @@ struct SendChecklistParams {
     chat_id: i64,
     checklist: rustigram_types::checklist::InputChecklist,
     #[serde(skip_serializing_if = "Option::is_none")]
-    direct_messages_topic_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     disable_notification: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     protect_content: Option<bool>,
@@ -2928,8 +2860,6 @@ struct SendChecklistParams {
     reply_parameters: Option<ReplyParameters>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reply_markup: Option<rustigram_types::keyboard::InlineKeyboardMarkup>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    suggested_post_parameters: Option<SuggestedPostParameters>,
 }
 
 /// Builder for the [`sendChecklist`](https://core.telegram.org/bots/api#sendchecklist) method.
@@ -2954,20 +2884,13 @@ impl SendChecklist {
                 business_connection_id: business_connection_id.into(),
                 chat_id,
                 checklist,
-                direct_messages_topic_id: None,
                 disable_notification: None,
                 protect_content: None,
                 message_effect_id: None,
                 reply_parameters: None,
                 reply_markup: None,
-                suggested_post_parameters: None,
             },
         }
-    }
-    /// Identifier of a direct messages chat topic.
-    pub fn direct_messages_topic_id(mut self, id: i64) -> Self {
-        self.params.direct_messages_topic_id = Some(id);
-        self
     }
     /// Sends the message silently — the recipient receives no notification sound.
     pub fn disable_notification(mut self, v: bool) -> Self {
@@ -2992,11 +2915,6 @@ impl SendChecklist {
     /// Attaches an inline keyboard to the message.
     pub fn reply_markup(mut self, m: rustigram_types::keyboard::InlineKeyboardMarkup) -> Self {
         self.params.reply_markup = Some(m);
-        self
-    }
-    /// Suggested post parameters for channel direct messages chats.
-    pub fn suggested_post_parameters(mut self, params: SuggestedPostParameters) -> Self {
-        self.params.suggested_post_parameters = Some(params);
         self
     }
 }
@@ -3028,7 +2946,7 @@ struct SendRichMessageParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     reply_parameters: Option<ReplyParameters>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    reply_markup: Option<rustigram_types::keyboard::ReplyMarkup>,
+    reply_markup: Option<ReplyMarkup>,
 }
 
 /// Builder for the [`sendRichMessage`](https://core.telegram.org/bots/api#sendrichmessage) method.
@@ -3107,9 +3025,9 @@ impl SendRichMessage {
         self.params.reply_parameters = Some(rp);
         self
     }
-    /// Attaches a reply markup to the message.
-    pub fn reply_markup(mut self, m: rustigram_types::keyboard::ReplyMarkup) -> Self {
-        self.params.reply_markup = Some(m);
+    /// Attaches a reply markup (inline keyboard, reply keyboard, etc.).
+    pub fn reply_markup(mut self, m: impl Into<ReplyMarkup>) -> Self {
+        self.params.reply_markup = Some(m.into());
         self
     }
 }
@@ -3234,14 +3152,16 @@ mod tests {
     fn multipart_and_json_paths_cover_the_same_options() {
         let source = include_str!("sending.rs");
         let struct_body = source
-            .split("pub struct MediaSendOptions {")
+            .split("\nstruct MediaSendOptions {")
             .nth(1)
             .and_then(|s| s.split("\n}").next())
             .expect("MediaSendOptions struct");
         let fields: Vec<&str> = struct_body
             .lines()
-            .filter_map(|l| l.trim().strip_prefix("pub "))
-            .filter_map(|l| l.split(':').next())
+            .map(str::trim)
+            .filter(|l| !l.starts_with("//"))
+            .filter_map(|l| l.split_once(':'))
+            .map(|(field, _)| field)
             .collect();
         assert_eq!(
             fields.len(),

@@ -374,7 +374,7 @@ async fn menu(ctx: Context) -> BotResult<()> {
     if let Some(chat_id) = ctx.chat_id() {
         ctx.bot
             .send_message(chat_id, "Make a choice:")
-            .reply_markup(ReplyMarkup::InlineKeyboard(markup))
+            .reply_markup(markup)
             .await?;
     }
     Ok(())

@@ -200,17 +200,11 @@ mod message {
     fn command_extracted_from_entity() {
         let msg = make_message(
             Some("/start"),
-            Some(vec![MessageEntity {
-                kind: MessageEntityKind::BotCommand,
-                offset: 0,
-                length: 6,
-                url: None,
-                user: None,
-                language: None,
-                custom_emoji_id: None,
-                unix_time: None,
-                date_time_format: None,
-            }]),
+            Some(vec![MessageEntity::new(
+                MessageEntityKind::BotCommand,
+                0,
+                6,
+            )]),
         );
         assert!(msg.is_command());
         assert_eq!(msg.command(), Some("start"));
@@ -220,17 +214,11 @@ mod message {
     fn command_strips_bot_suffix() {
         let msg = make_message(
             Some("/start@mybot"),
-            Some(vec![MessageEntity {
-                kind: MessageEntityKind::BotCommand,
-                offset: 0,
-                length: 12,
-                url: None,
-                user: None,
-                language: None,
-                custom_emoji_id: None,
-                unix_time: None,
-                date_time_format: None,
-            }]),
+            Some(vec![MessageEntity::new(
+                MessageEntityKind::BotCommand,
+                0,
+                12,
+            )]),
         );
         assert_eq!(msg.command(), Some("start"));
     }
@@ -319,14 +307,7 @@ mod rich_message {
     use serde_json::json;
 
     fn istanbul() -> Location {
-        Location {
-            latitude: 41.0,
-            longitude: 29.0,
-            horizontal_accuracy: None,
-            live_period: None,
-            heading: None,
-            proximity_alert_radius: None,
-        }
+        Location::new(41.0, 29.0)
     }
 
     #[test]
@@ -517,18 +498,7 @@ mod ephemeral {
 
     #[test]
     fn reply_parameters_ephemeral_only() {
-        let rp = ReplyParameters {
-            message_id: None,
-            ephemeral_message_id: Some(99),
-            chat_id: None,
-            allow_sending_without_reply: None,
-            quote: None,
-            quote_parse_mode: None,
-            quote_entities: None,
-            quote_position: None,
-            poll_option_id: None,
-            checklist_task_id: None,
-        };
+        let rp = ReplyParameters::ephemeral(99);
         let json = serde_json::to_value(&rp).unwrap();
         assert!(json.get("message_id").is_none());
         assert_eq!(json["ephemeral_message_id"], 99);

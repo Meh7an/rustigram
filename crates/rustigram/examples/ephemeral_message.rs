@@ -33,7 +33,7 @@ async fn secret_handler(ctx: Context) -> BotResult<()> {
     if let Some(chat_id) = ctx.chat_id() {
         ctx.bot
             .send_message(chat_id, "Tap the button below.")
-            .reply_markup(ReplyMarkup::InlineKeyboard(markup))
+            .reply_markup(markup)
             .await?;
     }
     Ok(())

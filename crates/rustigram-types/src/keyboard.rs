@@ -1,16 +1,25 @@
 use serde::{Deserialize, Serialize};
 
 use crate::games::CallbackGame;
+use crate::macros::from_variants;
 use crate::user::ChatAdministratorRights;
 
 use crate::message::WebAppInfo;
 
 /// An inline keyboard attached to a message.
+///
+/// `#[non_exhaustive]`: build one with [`InlineKeyboardMarkup::new`], so that Bot
+/// API field additions stay non-breaking.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct InlineKeyboardMarkup {
     /// Array of button rows, each represented by an array of
     /// [`InlineKeyboardButton`] objects.
     pub inline_keyboard: Vec<Vec<InlineKeyboardButton>>,
+    /// Shows the reply interface to the user, as if they had selected the bot's
+    /// message and tapped "Reply". Cannot be changed by editing the keyboard.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub force_reply: Option<bool>,
 }
 
 impl InlineKeyboardMarkup {
@@ -26,10 +35,31 @@ impl InlineKeyboardMarkup {
         self.inline_keyboard.push(row);
         self
     }
+
+    /// Shows the reply interface to the user along with the keyboard. Editing
+    /// the keyboard later cannot change this.
+    #[must_use]
+    pub fn force_reply(mut self, v: bool) -> Self {
+        self.force_reply = Some(v);
+        self
+    }
 }
 
 /// One button in an inline keyboard.
+///
+/// Telegram requires exactly one action per button, so there is one constructor
+/// for each action, and only the style and the icon are set separately:
+///
+/// ```rust
+/// use rustigram_types::keyboard::{ButtonStyle, InlineKeyboardButton};
+///
+/// let buy = InlineKeyboardButton::callback("Buy", "buy:42").style(ButtonStyle::Success);
+/// let sold_out = InlineKeyboardButton::disabled("Sold out");
+/// ```
+///
+/// `#[non_exhaustive]`, so that Bot API field additions stay non-breaking.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct InlineKeyboardButton {
     /// Label text on the button.
     pub text: String,
@@ -69,18 +99,21 @@ pub struct InlineKeyboardButton {
     /// Specify `true` to send a Pay button (invoices only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pay: Option<bool>,
+    /// If set, the button is disabled and does nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disabled: Option<DisabledButton>,
 }
 
 impl InlineKeyboardButton {
-    /// Creates a callback button.
-    #[must_use]
-    pub fn callback(text: impl Into<String>, data: impl Into<String>) -> Self {
+    /// The part every constructor shares. Private, because the Bot API requires
+    /// an action on every button and this has none.
+    fn without_action(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
-            callback_data: Some(data.into()),
             icon_custom_emoji_id: None,
             style: None,
             url: None,
+            callback_data: None,
             web_app: None,
             login_url: None,
             switch_inline_query: None,
@@ -89,6 +122,16 @@ impl InlineKeyboardButton {
             copy_text: None,
             callback_game: None,
             pay: None,
+            disabled: None,
+        }
+    }
+
+    /// Creates a callback button. `data` is 1–64 bytes.
+    #[must_use]
+    pub fn callback(text: impl Into<String>, data: impl Into<String>) -> Self {
+        Self {
+            callback_data: Some(data.into()),
+            ..Self::without_action(text)
         }
     }
 
@@ -96,19 +139,8 @@ impl InlineKeyboardButton {
     #[must_use]
     pub fn url(text: impl Into<String>, url: impl Into<String>) -> Self {
         Self {
-            text: text.into(),
             url: Some(url.into()),
-            icon_custom_emoji_id: None,
-            style: None,
-            callback_data: None,
-            web_app: None,
-            login_url: None,
-            switch_inline_query: None,
-            switch_inline_query_current_chat: None,
-            switch_inline_query_chosen_chat: None,
-            copy_text: None,
-            callback_game: None,
-            pay: None,
+            ..Self::without_action(text)
         }
     }
 
@@ -116,20 +148,111 @@ impl InlineKeyboardButton {
     #[must_use]
     pub fn web_app(text: impl Into<String>, url: impl Into<String>) -> Self {
         Self {
-            text: text.into(),
             web_app: Some(WebAppInfo { url: url.into() }),
-            icon_custom_emoji_id: None,
-            style: None,
-            url: None,
-            callback_data: None,
-            login_url: None,
-            switch_inline_query: None,
-            switch_inline_query_current_chat: None,
-            switch_inline_query_chosen_chat: None,
-            copy_text: None,
-            callback_game: None,
-            pay: None,
+            ..Self::without_action(text)
         }
+    }
+
+    /// Creates a button that logs the user in to a website.
+    #[must_use]
+    pub fn login_url(text: impl Into<String>, login_url: LoginUrl) -> Self {
+        Self {
+            login_url: Some(login_url),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that lets the user pick a chat and starts an inline
+    /// query there. An empty `query` inserts only the bot's username.
+    #[must_use]
+    pub fn switch_inline_query(text: impl Into<String>, query: impl Into<String>) -> Self {
+        Self {
+            switch_inline_query: Some(query.into()),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that starts an inline query in the current chat. An
+    /// empty `query` inserts only the bot's username.
+    #[must_use]
+    pub fn switch_inline_query_current_chat(
+        text: impl Into<String>,
+        query: impl Into<String>,
+    ) -> Self {
+        Self {
+            switch_inline_query_current_chat: Some(query.into()),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that lets the user pick a chat of the given types and
+    /// starts an inline query there.
+    #[must_use]
+    pub fn switch_inline_query_chosen_chat(
+        text: impl Into<String>,
+        chosen_chat: SwitchInlineQueryChosenChat,
+    ) -> Self {
+        Self {
+            switch_inline_query_chosen_chat: Some(chosen_chat),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that copies `copied` to the clipboard; 1–256 characters.
+    #[must_use]
+    pub fn copy_text(text: impl Into<String>, copied: impl Into<String>) -> Self {
+        Self {
+            copy_text: Some(CopyTextButton {
+                text: copied.into(),
+            }),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that launches the game in the message.
+    ///
+    /// It must be the first button in the first row.
+    #[must_use]
+    pub fn callback_game(text: impl Into<String>) -> Self {
+        Self {
+            callback_game: Some(CallbackGame {}),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a Pay button.
+    ///
+    /// It must be the first button in the first row, and works only in invoice
+    /// messages.
+    #[must_use]
+    pub fn pay(text: impl Into<String>) -> Self {
+        Self {
+            pay: Some(true),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a disabled button, which does nothing when pressed.
+    #[must_use]
+    pub fn disabled(text: impl Into<String>) -> Self {
+        Self {
+            disabled: Some(DisabledButton {}),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Sets the visual style of the button.
+    #[must_use]
+    pub fn style(mut self, style: ButtonStyle) -> Self {
+        self.style = Some(style);
+        self
+    }
+
+    /// Sets the custom emoji shown before the button text.
+    #[must_use]
+    pub fn icon_custom_emoji_id(mut self, id: impl Into<String>) -> Self {
+        self.icon_custom_emoji_id = Some(id.into());
+        self
     }
 }
 
@@ -195,8 +318,21 @@ pub struct CopyTextButton {
     pub text: String,
 }
 
+/// Marks a button as disabled.
+///
+/// Telegram documents this as an object with no fields, so it is an empty
+/// braced struct rather than a unit struct — the wire value is `{}`, and a unit
+/// struct would only deserialize from `null`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DisabledButton {}
+
 /// Custom keyboard shown to the message recipient.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// `#[non_exhaustive]`: build one with [`ReplyKeyboardMarkup::new`], so that Bot
+/// API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ReplyKeyboardMarkup {
     /// Array of button rows.
     pub keyboard: Vec<Vec<KeyboardButton>>,
@@ -215,6 +351,68 @@ pub struct ReplyKeyboardMarkup {
     /// Show keyboard to specific users only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selective: Option<bool>,
+    /// Shows the reply interface to the user, as if they had selected the bot's
+    /// message and tapped "Reply".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub force_reply: Option<bool>,
+}
+
+impl ReplyKeyboardMarkup {
+    /// Creates an empty reply keyboard.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Appends a row of buttons.
+    #[must_use]
+    pub fn row(mut self, row: Vec<KeyboardButton>) -> Self {
+        self.keyboard.push(row);
+        self
+    }
+
+    /// Always shows the keyboard when the regular keyboard is hidden.
+    #[must_use]
+    pub fn is_persistent(mut self, v: bool) -> Self {
+        self.is_persistent = Some(v);
+        self
+    }
+
+    /// Resizes the keyboard vertically to fit its buttons.
+    #[must_use]
+    pub fn resize_keyboard(mut self, v: bool) -> Self {
+        self.resize_keyboard = Some(v);
+        self
+    }
+
+    /// Hides the keyboard as soon as it has been used.
+    #[must_use]
+    pub fn one_time_keyboard(mut self, v: bool) -> Self {
+        self.one_time_keyboard = Some(v);
+        self
+    }
+
+    /// Sets the placeholder shown in the input field; 1–64 characters.
+    #[must_use]
+    pub fn input_field_placeholder(mut self, text: impl Into<String>) -> Self {
+        self.input_field_placeholder = Some(text.into());
+        self
+    }
+
+    /// Shows the keyboard only to the users mentioned in the message, and to
+    /// the sender of the message it replies to.
+    #[must_use]
+    pub fn selective(mut self, v: bool) -> Self {
+        self.selective = Some(v);
+        self
+    }
+
+    /// Shows the reply interface to the user along with the keyboard.
+    #[must_use]
+    pub fn force_reply(mut self, v: bool) -> Self {
+        self.force_reply = Some(v);
+        self
+    }
 }
 
 /// One button in a reply keyboard.
@@ -396,6 +594,13 @@ pub struct ForceReply {
 }
 
 /// All reply markup variants.
+///
+/// Every variant converts with [`From`], so a keyboard can be passed directly to
+/// any setter that takes `impl Into<ReplyMarkup>`.
+///
+/// `ForceReply` must stay last. The two keyboards have a `force_reply` field of
+/// their own, and this enum is `#[serde(untagged)]`: tried first, `ForceReply`
+/// would match them and lose the buttons.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ReplyMarkup {
@@ -408,6 +613,13 @@ pub enum ReplyMarkup {
     /// Forces the user to reply to the message.
     ForceReply(ForceReply),
 }
+
+from_variants!(ReplyMarkup {
+    InlineKeyboard(InlineKeyboardMarkup),
+    ReplyKeyboard(ReplyKeyboardMarkup),
+    Remove(ReplyKeyboardRemove),
+    ForceReply(ForceReply),
+});
 
 /// Menu button configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]

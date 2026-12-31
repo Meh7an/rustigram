@@ -45,17 +45,11 @@ fn make_command_update(cmd: &str) -> Update {
     let length = text.len() as u32;
     let mut update = make_text_update(&text, ChatType::Private);
     if let UpdateKind::Message(ref mut msg) = update.kind {
-        msg.entities = Some(vec![MessageEntity {
-            kind: MessageEntityKind::BotCommand,
-            offset: 0,
+        msg.entities = Some(vec![MessageEntity::new(
+            MessageEntityKind::BotCommand,
+            0,
             length,
-            url: None,
-            user: None,
-            language: None,
-            custom_emoji_id: None,
-            unix_time: None,
-            date_time_format: None,
-        }]);
+        )]);
     }
     update
 }

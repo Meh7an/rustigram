@@ -71,6 +71,7 @@ pub mod giveaway;
 pub mod inline;
 /// Keyboard and markup types.
 pub mod keyboard;
+mod macros;
 /// Managed bot service message types.
 pub mod managed_bot;
 /// Message and entity types.
@@ -160,8 +161,8 @@ pub use inline::{
     InputVenueMessageContent, PreparedInlineMessage, SentGuestMessage, SentWebAppMessage,
 };
 pub use keyboard::{
-    ButtonStyle, CopyTextButton, ForceReply, InlineKeyboardButton, InlineKeyboardMarkup,
-    KeyboardButton, KeyboardButtonPollType, KeyboardButtonRequestChat,
+    ButtonStyle, CopyTextButton, DisabledButton, ForceReply, InlineKeyboardButton,
+    InlineKeyboardMarkup, KeyboardButton, KeyboardButtonPollType, KeyboardButtonRequestChat,
     KeyboardButtonRequestManagedBot, KeyboardButtonRequestUsers, LoginUrl, MenuButton,
     PreparedKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, ReplyMarkup,
     SwitchInlineQueryChosenChat,

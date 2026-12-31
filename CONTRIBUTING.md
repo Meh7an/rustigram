@@ -18,6 +18,7 @@ way — a test that needs the internet is a test that fails on a train.
 | Spec conformance | `crates/rustigram-types/tests/conformance_*.rs` | Every type in the Bot API decodes, re-encodes, and keeps its fields |
 | Unknown kinds | `unknown_kinds.rs` | A kind the crate does not know never costs the message, and a known kind that is broken is still an error |
 | Public surface | `conformance_surface.rs` | No orphan types, no untyped `serde_json::Value` escape hatches |
+| Sealed types | `sealed_types.rs` | Every sealed type can be built in full from outside the crate, and no known gap would change an open one |
 | Request construction | `crates/rustigram-api/tests/request_construction.rs` | Every method is reachable and puts its required parameters on the wire |
 | Send paths | `media_send_paths.rs` | A media option survives whichever way the file travels |
 | Responses and errors | `response_handling.rs` | Flood control, retries, error mapping, downloads |

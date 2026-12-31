@@ -591,7 +591,18 @@ pub enum MessageEntityKind {
 }
 
 /// One special entity in a message text.
+///
+/// ```rust
+/// use rustigram_types::message::{MessageEntity, MessageEntityKind};
+///
+/// let bold = MessageEntity::new(MessageEntityKind::Bold, 0, 5);
+/// let link = MessageEntity::new(MessageEntityKind::TextLink, 6, 4).url("https://example.com");
+/// ```
+///
+/// `#[non_exhaustive]`: build one with [`MessageEntity::new`], so that Bot API
+/// field additions stay non-breaking.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct MessageEntity {
     /// Type of the entity.
     #[serde(rename = "type")]
@@ -618,6 +629,67 @@ pub struct MessageEntity {
     /// For `DateTime` — format string (`r|w?[dD]?[tT]?`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date_time_format: Option<String>,
+}
+
+impl MessageEntity {
+    /// Creates an entity. `offset` and `length` count UTF-16 code units, not
+    /// bytes or characters.
+    #[must_use]
+    pub fn new(kind: MessageEntityKind, offset: u32, length: u32) -> Self {
+        Self {
+            kind,
+            offset,
+            length,
+            url: None,
+            user: None,
+            language: None,
+            custom_emoji_id: None,
+            unix_time: None,
+            date_time_format: None,
+        }
+    }
+
+    /// For `TextLink` — sets the URL.
+    #[must_use]
+    pub fn url(mut self, url: impl Into<String>) -> Self {
+        self.url = Some(url.into());
+        self
+    }
+
+    /// For `TextMention` — sets the mentioned user.
+    #[must_use]
+    pub fn user(mut self, user: User) -> Self {
+        self.user = Some(user);
+        self
+    }
+
+    /// For `Pre` — sets the programming language.
+    #[must_use]
+    pub fn language(mut self, language: impl Into<String>) -> Self {
+        self.language = Some(language.into());
+        self
+    }
+
+    /// For `CustomEmoji` — sets the identifier of the custom emoji.
+    #[must_use]
+    pub fn custom_emoji_id(mut self, id: impl Into<String>) -> Self {
+        self.custom_emoji_id = Some(id.into());
+        self
+    }
+
+    /// For `DateTime` — sets the Unix timestamp.
+    #[must_use]
+    pub fn unix_time(mut self, unix_time: i64) -> Self {
+        self.unix_time = Some(unix_time);
+        self
+    }
+
+    /// For `DateTime` — sets the format string (`r|w?[dD]?[tT]?`).
+    #[must_use]
+    pub fn date_time_format(mut self, format: impl Into<String>) -> Self {
+        self.date_time_format = Some(format.into());
+        self
+    }
 }
 
 /// Origin of a forwarded message.
@@ -681,7 +753,17 @@ deserialize_by_type!(MessageOrigin {
 });
 
 /// Parameters for replying to a message.
+///
+/// ```rust
+/// use rustigram_types::message::ReplyParameters;
+///
+/// let reply = ReplyParameters::new(42).quote("this part");
+/// ```
+///
+/// `#[non_exhaustive]`, so that Bot API field additions stay non-breaking. There
+/// is no [`Default`], because a reply has to name the message it replies to.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ReplyParameters {
     /// Identifier of the message that will be replied to in the current
     /// chat, or in the chat `chat_id` if specified. Required if
@@ -725,6 +807,101 @@ pub struct ReplyParameters {
     /// Identifier of the checklist task being replied to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checklist_task_id: Option<i64>,
+}
+
+impl ReplyParameters {
+    /// The part both constructors share. Private, because it names no message.
+    fn without_message() -> Self {
+        Self {
+            message_id: None,
+            ephemeral_message_id: None,
+            chat_id: None,
+            allow_sending_without_reply: None,
+            quote: None,
+            quote_parse_mode: None,
+            quote_entities: None,
+            quote_position: None,
+            poll_option_id: None,
+            checklist_task_id: None,
+        }
+    }
+
+    /// Replies to a message in the current chat, or in another one with
+    /// [`chat_id`](Self::chat_id).
+    #[must_use]
+    pub fn new(message_id: i64) -> Self {
+        Self {
+            message_id: Some(message_id),
+            ..Self::without_message()
+        }
+    }
+
+    /// Replies to an ephemeral message in the current chat. The reply must
+    /// itself be an ephemeral message.
+    #[must_use]
+    pub fn ephemeral(ephemeral_message_id: i64) -> Self {
+        Self {
+            ephemeral_message_id: Some(ephemeral_message_id),
+            ..Self::without_message()
+        }
+    }
+
+    /// Sets the chat that contains the message, if it is not the current one.
+    #[must_use]
+    pub fn chat_id(mut self, chat_id: impl Into<crate::user::ChatId>) -> Self {
+        self.chat_id = Some(chat_id.into());
+        self
+    }
+
+    /// Sends the message even if the one it replies to is not found.
+    #[must_use]
+    pub fn allow_sending_without_reply(mut self, v: bool) -> Self {
+        self.allow_sending_without_reply = Some(v);
+        self
+    }
+
+    /// Quotes a part of the message. It must be an exact substring of it.
+    #[must_use]
+    pub fn quote(mut self, quote: impl Into<String>) -> Self {
+        self.quote = Some(quote.into());
+        self
+    }
+
+    /// Sets the parse mode of the quote.
+    #[must_use]
+    pub fn quote_parse_mode(mut self, mode: ParseMode) -> Self {
+        self.quote_parse_mode = Some(mode);
+        self
+    }
+
+    /// Sets the special entities in the quote, instead of a parse mode.
+    #[must_use]
+    pub fn quote_entities(mut self, entities: Vec<MessageEntity>) -> Self {
+        self.quote_entities = Some(entities);
+        self
+    }
+
+    /// Sets the position of the quote in the original message, in UTF-16 code
+    /// units.
+    #[must_use]
+    pub fn quote_position(mut self, position: u32) -> Self {
+        self.quote_position = Some(position);
+        self
+    }
+
+    /// Replies to one option of a poll.
+    #[must_use]
+    pub fn poll_option_id(mut self, id: impl Into<String>) -> Self {
+        self.poll_option_id = Some(id.into());
+        self
+    }
+
+    /// Replies to one task of a checklist.
+    #[must_use]
+    pub fn checklist_task_id(mut self, id: i64) -> Self {
+        self.checklist_task_id = Some(id);
+        self
+    }
 }
 
 /// Text parse mode for message formatting.
@@ -777,7 +954,11 @@ pub struct LinkPreviewOptions {
 }
 
 /// Information about the quoted part of a message that is replied to.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TextQuote {
     /// Text of the quoted part of the message.
     pub text: String,

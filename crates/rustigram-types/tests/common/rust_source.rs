@@ -35,6 +35,8 @@ pub struct Item {
     /// The `#[serde(tag = "...")]` name, if any. A tagged enum supplies this
     /// field to every variant, so variant structs correctly omit it.
     pub tag: Option<String>,
+    /// Whether the declaration is `#[non_exhaustive]`.
+    pub sealed: bool,
 }
 
 /// Parses every `pub struct` and `pub enum` in the workspace.
@@ -51,6 +53,7 @@ pub fn parse_items() -> BTreeMap<String, Item> {
         let mut depth = 0_i32;
         let mut attrs: Vec<String> = Vec::new();
         let mut container_tag: Option<String> = None;
+        let mut container_sealed = false;
 
         for line in text.lines() {
             let trimmed = line.trim();
@@ -63,6 +66,9 @@ pub fn parse_items() -> BTreeMap<String, Item> {
                 }
                 attrs.push(trimmed.to_owned());
                 continue;
+            }
+            if trimmed == "#[non_exhaustive]" && current.is_none() {
+                container_sealed = true;
             }
             if trimmed.starts_with("#[") || trimmed.starts_with("//") {
                 continue;
@@ -87,6 +93,7 @@ pub fn parse_items() -> BTreeMap<String, Item> {
                         entry.is_enum = keyword.starts_with("enum");
                         entry.public = public;
                         entry.tag = container_tag.take();
+                        entry.sealed = std::mem::take(&mut container_sealed);
                         // Count this line's own braces. An empty struct is
                         // written `pub struct Foo {}` — assuming a depth of one
                         // here leaves the parser permanently inside it, and it
@@ -99,6 +106,7 @@ pub fn parse_items() -> BTreeMap<String, Item> {
                 if current.is_none() {
                     attrs.clear();
                     container_tag = None;
+                    container_sealed = false;
                 }
                 continue;
             }

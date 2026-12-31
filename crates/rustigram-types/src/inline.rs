@@ -1,4 +1,5 @@
 use crate::chat::Location;
+use crate::macros::from_variants;
 use crate::user::User;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -183,7 +184,22 @@ impl<'de> Deserialize<'de> for InlineQueryResult {
 }
 
 /// A link to an article or web page.
+///
+/// ```rust
+/// use rustigram_types::inline::{InlineQueryResultArticle, InputTextMessageContent};
+///
+/// let article = InlineQueryResultArticle::new(
+///     "1",
+///     "Greeting",
+///     InputTextMessageContent::new("Hello!"),
+/// )
+/// .description("Says hello");
+/// ```
+///
+/// `#[non_exhaustive]`: build one with [`InlineQueryResultArticle::new`], so that
+/// Bot API field additions stay non-breaking.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct InlineQueryResultArticle {
     /// Unique identifier for this result (1–64 bytes).
     pub id: String,
@@ -209,6 +225,65 @@ pub struct InlineQueryResultArticle {
     /// Thumbnail height in pixels.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumbnail_height: Option<u32>,
+}
+
+impl InlineQueryResultArticle {
+    /// Creates an article. `id` is 1–64 bytes and must be unique in the answer;
+    /// `content` is what is sent when the user picks the article.
+    #[must_use]
+    pub fn new(
+        id: impl Into<String>,
+        title: impl Into<String>,
+        content: impl Into<InputMessageContent>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            input_message_content: content.into(),
+            reply_markup: None,
+            url: None,
+            description: None,
+            thumbnail_url: None,
+            thumbnail_width: None,
+            thumbnail_height: None,
+        }
+    }
+
+    /// Attaches an inline keyboard to the message.
+    #[must_use]
+    pub fn reply_markup(mut self, markup: crate::keyboard::InlineKeyboardMarkup) -> Self {
+        self.reply_markup = Some(markup);
+        self
+    }
+
+    /// Sets the URL of the result.
+    #[must_use]
+    pub fn url(mut self, url: impl Into<String>) -> Self {
+        self.url = Some(url.into());
+        self
+    }
+
+    /// Sets the short description of the result.
+    #[must_use]
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Sets the URL of the thumbnail.
+    #[must_use]
+    pub fn thumbnail_url(mut self, url: impl Into<String>) -> Self {
+        self.thumbnail_url = Some(url.into());
+        self
+    }
+
+    /// Sets the width and height of the thumbnail, in pixels.
+    #[must_use]
+    pub fn thumbnail_size(mut self, width: u32, height: u32) -> Self {
+        self.thumbnail_width = Some(width);
+        self.thumbnail_height = Some(height);
+        self
+    }
 }
 
 /// A link to a photo (JPEG, max 5 MB).
@@ -850,8 +925,11 @@ pub struct InlineQueryResultCachedAudio {
 /// Adding a variant whose required fields are a superset of an existing one
 /// means placing it above that one. `Venue` and `Location` are the only such
 /// pair today; the others have disjoint required fields and their order is free.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum InputMessageContent {
     /// The message text.
     Text(InputTextMessageContent),
@@ -867,6 +945,15 @@ pub enum InputMessageContent {
     Invoice(InputInvoiceMessageContent),
 }
 
+from_variants!(InputMessageContent {
+    Text(InputTextMessageContent),
+    Rich(crate::rich_message::InputRichMessageContent),
+    Venue(InputVenueMessageContent),
+    Location(InputLocationMessageContent),
+    Contact(InputContactMessageContent),
+    Invoice(InputInvoiceMessageContent),
+});
+
 /// A text message to send as an inline query result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputTextMessageContent {
@@ -881,6 +968,40 @@ pub struct InputTextMessageContent {
     /// Options for link preview generation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub link_preview_options: Option<crate::message::LinkPreviewOptions>,
+}
+
+impl InputTextMessageContent {
+    /// Creates a plain text message.
+    #[must_use]
+    pub fn new(message_text: impl Into<String>) -> Self {
+        Self {
+            message_text: message_text.into(),
+            parse_mode: None,
+            entities: None,
+            link_preview_options: None,
+        }
+    }
+
+    /// Sets the parse mode of the text.
+    #[must_use]
+    pub fn parse_mode(mut self, mode: crate::message::ParseMode) -> Self {
+        self.parse_mode = Some(mode);
+        self
+    }
+
+    /// Sets the special entities in the text, instead of a parse mode.
+    #[must_use]
+    pub fn entities(mut self, entities: Vec<crate::message::MessageEntity>) -> Self {
+        self.entities = Some(entities);
+        self
+    }
+
+    /// Sets how links in the text are previewed.
+    #[must_use]
+    pub fn link_preview_options(mut self, options: crate::message::LinkPreviewOptions) -> Self {
+        self.link_preview_options = Some(options);
+        self
+    }
 }
 
 /// A live location message to send as an inline query result.

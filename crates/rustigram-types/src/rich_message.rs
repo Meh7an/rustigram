@@ -600,7 +600,11 @@ pub struct RichBlockSlideshow {
 }
 
 /// A table (`<table>`).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct RichBlockTable {
     /// A 2-D array of cells (rows × columns).
     pub cells: Vec<Vec<RichBlockTableCell>>,
@@ -757,8 +761,11 @@ pub struct InputRichBlockListItem {
 ///
 /// This is the input-side counterpart to [`RichBlock`] — used to build
 /// `InputRichMessage::blocks` rather than to read a received `RichMessage`.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum InputRichBlock {
     /// A text paragraph, corresponding to the HTML tag `<p>`.
     Paragraph(InputRichBlockParagraph),
@@ -912,7 +919,11 @@ pub struct InputRichBlockSlideshow {
 }
 
 /// A table (`<table>`).
+///
+/// `#[non_exhaustive]`: build one with [`InputRichBlockTable::new`], so that Bot
+/// API field additions stay non-breaking.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct InputRichBlockTable {
     /// Cells of the table.
     pub cells: Vec<Vec<RichBlockTableCell>>,
@@ -925,6 +936,40 @@ pub struct InputRichBlockTable {
     /// Caption of the table.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<RichText>,
+}
+
+impl InputRichBlockTable {
+    /// Creates a table from its rows of cells.
+    #[must_use]
+    pub fn new(cells: Vec<Vec<RichBlockTableCell>>) -> Self {
+        Self {
+            cells,
+            is_bordered: None,
+            is_striped: None,
+            caption: None,
+        }
+    }
+
+    /// Draws borders around the cells.
+    #[must_use]
+    pub fn is_bordered(mut self, v: bool) -> Self {
+        self.is_bordered = Some(v);
+        self
+    }
+
+    /// Shades alternate rows.
+    #[must_use]
+    pub fn is_striped(mut self, v: bool) -> Self {
+        self.is_striped = Some(v);
+        self
+    }
+
+    /// Sets the caption of the table.
+    #[must_use]
+    pub fn caption(mut self, caption: RichText) -> Self {
+        self.caption = Some(caption);
+        self
+    }
 }
 
 /// An expandable details disclosure block (`<details>`).
@@ -1075,8 +1120,11 @@ pub struct InputRichBlockThinking {
 ///
 /// Referenced from `InputRichMessage.html`/`.markdown` via
 /// `tg://photo?id=`, `tg://video?id=`, and `tg://audio?id=` links.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum InputRichMessageMediaKind {
     /// An animation (GIF or silent H.264).
     Animation(InputMediaAnimation),
