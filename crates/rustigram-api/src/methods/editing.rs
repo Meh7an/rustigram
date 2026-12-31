@@ -4,7 +4,7 @@ use std::pin::Pin;
 use serde::Serialize;
 
 use rustigram_types::checklist::InputChecklist;
-use rustigram_types::file::InputMedia;
+use rustigram_types::file::{InputFile, InputMedia};
 use rustigram_types::keyboard::InlineKeyboardMarkup;
 use rustigram_types::message::{LinkPreviewOptions, Message, MessageEntity, ParseMode};
 use rustigram_types::rich_message::InputRichMessage;
@@ -12,6 +12,7 @@ use rustigram_types::user::ChatId;
 
 use crate::client::BotClient;
 use crate::error::Result;
+use crate::multipart::{check_attachments, form_with_files, Attachments};
 
 // ─── Helper macro ─────────────────────────────────────────────────────────────
 
@@ -437,7 +438,12 @@ struct EditEphemeralMessageTextParams {
     chat_id: ChatId,
     receiver_user_id: i64,
     ephemeral_message_id: i64,
-    text: String,
+    /// New text of the message; required if `rich_message` isn't specified.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    /// New rich content of the message; required if `text` isn't specified.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rich_message: Option<InputRichMessage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parse_mode: Option<ParseMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -471,7 +477,31 @@ impl EditEphemeralMessageText {
                 chat_id: chat_id.into(),
                 receiver_user_id,
                 ephemeral_message_id,
-                text: text.into(),
+                text: Some(text.into()),
+                rich_message: None,
+                parse_mode: None,
+                entities: None,
+                reply_markup: None,
+                link_preview_options: None,
+            },
+        }
+    }
+    /// Edits the message with rich content instead of text.
+    pub(crate) fn rich(
+        client: BotClient,
+        chat_id: impl Into<ChatId>,
+        receiver_user_id: i64,
+        ephemeral_message_id: i64,
+        rich_message: InputRichMessage,
+    ) -> Self {
+        Self {
+            client,
+            params: EditEphemeralMessageTextParams {
+                chat_id: chat_id.into(),
+                receiver_user_id,
+                ephemeral_message_id,
+                text: None,
+                rich_message: Some(rich_message),
                 parse_mode: None,
                 entities: None,
                 reply_markup: None,
@@ -517,6 +547,8 @@ struct EditEphemeralMessageCaptionParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     caption_entities: Option<Vec<MessageEntity>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    show_caption_above_media: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     reply_markup: Option<InlineKeyboardMarkup>,
 }
 
@@ -545,6 +577,7 @@ impl EditEphemeralMessageCaption {
                 caption: None,
                 parse_mode: None,
                 caption_entities: None,
+                show_caption_above_media: None,
                 reply_markup: None,
             },
         }
@@ -562,6 +595,11 @@ impl EditEphemeralMessageCaption {
     /// Special entities in the caption, in place of `parse_mode`.
     pub fn caption_entities(mut self, e: Vec<MessageEntity>) -> Self {
         self.params.caption_entities = Some(e);
+        self
+    }
+    /// Shows the caption above the media instead of below it.
+    pub fn show_caption_above_media(mut self, v: bool) -> Self {
+        self.params.show_caption_above_media = Some(v);
         self
     }
     /// Attaches a reply markup (inline keyboard, reply keyboard, etc.).
@@ -591,9 +629,13 @@ struct EditEphemeralMessageMediaParams {
 ///
 /// Note that it is not guaranteed that the user will receive the message edit
 /// event, especially if they are offline.
+///
+/// The media can be a `file_id`, an HTTP URL, or a new file added with
+/// [`attach`](Self::attach).
 pub struct EditEphemeralMessageMedia {
     client: BotClient,
     params: EditEphemeralMessageMediaParams,
+    attachments: Attachments,
 }
 
 impl EditEphemeralMessageMedia {
@@ -613,6 +655,7 @@ impl EditEphemeralMessageMedia {
                 media,
                 reply_markup: None,
             },
+            attachments: Attachments::new(),
         }
     }
     /// Attaches a reply markup (inline keyboard).
@@ -620,9 +663,67 @@ impl EditEphemeralMessageMedia {
         self.params.reply_markup = Some(m);
         self
     }
+    /// Uploads a new file, which the media refers to as `attach://<name>`.
+    ///
+    /// Call it once for each file: a video can also have a new thumbnail and
+    /// cover, and a live photo has two files. The file must be
+    /// [`InputFile::Bytes`]. A `file_id` or URL goes into the media itself.
+    ///
+    /// If a reference has no file, or a file has no reference, the call fails
+    /// with [`Error::Serialization`](crate::Error::Serialization) and sends
+    /// nothing.
+    ///
+    /// ```rust,no_run
+    /// # async fn edit(client: rustigram_api::BotClient, chat_id: i64) -> rustigram_api::Result<()> {
+    /// use rustigram_types::file::{InputFile, InputMedia, InputMediaPhoto};
+    ///
+    /// let photo = InputMediaPhoto {
+    ///     media: "attach://chart".into(),
+    ///     caption: Some("Updated".into()),
+    ///     parse_mode: None,
+    ///     caption_entities: None,
+    ///     show_caption_above_media: None,
+    ///     has_spoiler: None,
+    /// };
+    /// let chart = InputFile::Bytes {
+    ///     filename: "chart.png".into(),
+    ///     data: std::fs::read("chart.png").expect("the chart exists"),
+    ///     mime_type: "image/png".into(),
+    /// };
+    ///
+    /// client
+    ///     .edit_ephemeral_message_media(chat_id, 42, 7, InputMedia::Photo(photo))
+    ///     .attach("chart", chart)
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
+    }
 }
 
-impl_into_future!(EditEphemeralMessageMedia, bool, "editEphemeralMessageMedia");
+impl IntoFuture for EditEphemeralMessageMedia {
+    type Output = Result<bool>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            check_attachments(&self.params.media, &self.attachments)?;
+            if self.attachments.is_empty() {
+                self.client
+                    .post_json("editEphemeralMessageMedia", &self.params)
+                    .await
+            } else {
+                let form = form_with_files(&self.params, self.attachments)?;
+                self.client
+                    .post_multipart("editEphemeralMessageMedia", form)
+                    .await
+            }
+        })
+    }
+}
 
 // ─── editEphemeralMessageReplyMarkup ──────────────────────────────────────────
 

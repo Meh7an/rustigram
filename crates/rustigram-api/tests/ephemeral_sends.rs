@@ -232,6 +232,35 @@ fn a_receiver_set_last_brings_the_chat_back() {
     );
 }
 
+/// A reply built without a chat never names one, whatever is set on it later.
+///
+/// `send_ephemeral_reply` has no chat to ask for. If it stored a stand-in, a
+/// receiver set later would send the message there.
+#[test]
+fn a_reply_without_a_chat_never_names_one() {
+    let requests = requests_from(|client| async move {
+        let reply = || client.send_ephemeral_reply("q", "x");
+        let _ = reply().await;
+        let _ = reply().ephemeral_reply("other").await;
+        let _ = reply().receiver_user_id(9).await;
+        let _ = reply()
+            .ephemeral_message_parameters(EphemeralMessageParameters::new(9))
+            .await;
+    });
+
+    let sent: Vec<Value> = requests.iter().map(recipients).collect();
+    assert_eq!(
+        sent,
+        [
+            json!({ "callback_query_id": "q" }),
+            json!({ "callback_query_id": "other" }),
+            json!({ "callback_query_id": "q", "receiver_user_id": 9 }),
+            json!({ "receiver_user_id": 9 }),
+        ]
+        .map(|params| json!({ "ephemeral_message_parameters": params }))
+    );
+}
+
 /// The full setter replaces what was set before it, and can set every field.
 #[test]
 fn the_full_setter_replaces_the_object() {

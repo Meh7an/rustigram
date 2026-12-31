@@ -1,11 +1,4 @@
 {
-  "M3.2": {
-    "about": "Edit ephemeral messages, and reply from a handler",
-    "parameters": [
-      "editEphemeralMessageCaption.show_caption_above_media",
-      "editEphemeralMessageText.rich_message"
-    ]
-  },
   "M3.3": {
     "about": "Bot settings, drafts and the remaining methods",
     "types": ["MessageGenerationStopped"],

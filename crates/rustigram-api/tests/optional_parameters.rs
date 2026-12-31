@@ -134,9 +134,10 @@ async fn set_group_04(client: &BotClient) {
 #[rustfmt::skip]
 async fn set_group_05(client: &BotClient) {
     let _ = client.edit_chat_subscription_invite_link(1_i64, "x").name("x").await;
-    let _ = client.edit_ephemeral_message_caption(1_i64, 1_i64, 1_i64).caption("x").parse_mode(ParseMode::HTML).caption_entities(Vec::new()).reply_markup(fixtures::inline_keyboard()).await;
+    let _ = client.edit_ephemeral_message_caption(1_i64, 1_i64, 1_i64).caption("x").parse_mode(ParseMode::HTML).caption_entities(Vec::new()).show_caption_above_media(true).reply_markup(fixtures::inline_keyboard()).await;
     let _ = client.edit_ephemeral_message_media(1_i64, 1_i64, 1_i64, fixtures::input_media()).reply_markup(fixtures::inline_keyboard()).await;
     let _ = client.edit_ephemeral_message_reply_markup(1_i64, 1_i64, 1_i64).reply_markup(fixtures::inline_keyboard()).await;
+    let _ = client.edit_ephemeral_message_rich_text(1_i64, 1_i64, 1_i64, fixtures::rich_message()).parse_mode(ParseMode::HTML).entities(Vec::new()).reply_markup(fixtures::inline_keyboard()).link_preview_options(Default::default()).await;
     let _ = client.edit_ephemeral_message_text(1_i64, 1_i64, 1_i64, "x").parse_mode(ParseMode::HTML).entities(Vec::new()).reply_markup(fixtures::inline_keyboard()).link_preview_options(Default::default()).await;
     let _ = client.edit_forum_topic(1_i64, 1_i64).name("x").icon_custom_emoji_id("x").await;
     let _ = client.edit_general_forum_topic(1_i64, "x").await;

@@ -120,6 +120,7 @@ async fn call_group_02(client: &BotClient) {
     let _ = client.edit_ephemeral_message_caption(1_i64, 1_i64, 1_i64).await;
     let _ = client.edit_ephemeral_message_media(1_i64, 1_i64, 1_i64, fixtures::input_media()).await;
     let _ = client.edit_ephemeral_message_reply_markup(1_i64, 1_i64, 1_i64).await;
+    let _ = client.edit_ephemeral_message_rich_text(1_i64, 1_i64, 1_i64, fixtures::rich_message()).await;
     let _ = client.edit_ephemeral_message_text(1_i64, 1_i64, 1_i64, "x").await;
     let _ = client.edit_forum_topic(1_i64, 1_i64).await;
     let _ = client.edit_general_forum_topic(1_i64, "x").await;
@@ -223,6 +224,7 @@ async fn call_group_07(client: &BotClient) {
     let _ = client.send_contact(1_i64, "x", "x").await;
     let _ = client.send_dice(1_i64).await;
     let _ = client.send_document(1_i64, fixtures::input_file()).await;
+    let _ = client.send_ephemeral_reply("x", "x").await;
     let _ = client.send_game(1_i64, "x").await;
 }
 

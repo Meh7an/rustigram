@@ -578,6 +578,24 @@ impl BotClient {
     ) -> SendMessage {
         SendMessage::new(self.clone(), chat_id, text)
     }
+    /// Calls `sendMessage` — replies to a button press, and shows the text only
+    /// to the user who pressed the button.
+    ///
+    /// For a callback query without a chat, such as one from an inline message.
+    /// The request never names a chat, so do not set a receiver on this builder.
+    /// To reply with something other than text, use `.ephemeral_reply(..)` on
+    /// another send method.
+    ///
+    /// Send it within 15 seconds of the press, and answer the query with
+    /// [`answer_callback_query`](Self::answer_callback_query) as well. Needs Bot
+    /// API 10.4.
+    pub fn send_ephemeral_reply(
+        &self,
+        callback_query_id: impl Into<String>,
+        text: impl Into<String>,
+    ) -> SendMessage {
+        SendMessage::to_callback_query(self.clone(), callback_query_id, text)
+    }
     /// Calls `forwardMessage` — forwards a message from one chat to another.
     pub fn forward_message(
         &self,
@@ -952,6 +970,22 @@ impl BotClient {
             text,
         )
     }
+    /// Calls `editEphemeralMessageText` with a rich message (Bot API 10.3).
+    pub fn edit_ephemeral_message_rich_text(
+        &self,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
+        receiver_user_id: i64,
+        ephemeral_message_id: i64,
+        rich_message: rustigram_types::rich_message::InputRichMessage,
+    ) -> EditEphemeralMessageText {
+        EditEphemeralMessageText::rich(
+            self.clone(),
+            chat_id,
+            receiver_user_id,
+            ephemeral_message_id,
+            rich_message,
+        )
+    }
     /// Calls `editEphemeralMessageCaption` — edits the caption of an ephemeral message (Bot API 10.2).
     pub fn edit_ephemeral_message_caption(
         &self,
@@ -967,6 +1001,8 @@ impl BotClient {
         )
     }
     /// Calls `editEphemeralMessageMedia` — replaces the media of an ephemeral message.
+    ///
+    /// To upload a new file, add it with [`EditEphemeralMessageMedia::attach`].
     ///
     /// Delivery of the edit is not guaranteed, particularly if the receiving
     /// user is offline.

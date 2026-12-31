@@ -12,12 +12,25 @@
 //! part whose name matches the reference. The sending methods name every field
 //! by hand, which works when there are three of them and stops working at
 //! `postStory`'s nine.
+//!
+//! Media can be reused, but it is nested the same way, and one item can refer to
+//! several files. There the caller names each file, and [`check_attachments`]
+//! compares those names with the references.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use reqwest::multipart::{Form, Part};
 use rustigram_types::file::InputFile;
+use serde::ser::Error as _;
 use serde::Serialize;
 
 use crate::error::{Error, Result};
+
+/// Files to upload, by the name the parameters refer to them with.
+pub(crate) type Attachments = BTreeMap<String, InputFile>;
+
+/// The fields of an `InputMedia` that can refer to an uploaded file.
+const MEDIA_FILE_FIELDS: [&str; 4] = ["media", "photo", "thumbnail", "cover"];
 
 /// One parameter, flattened into what a form field needs.
 #[derive(Debug, PartialEq, Eq)]
@@ -77,6 +90,27 @@ pub(crate) fn form_with_file<P: Serialize>(
     field: &str,
     file: InputFile,
 ) -> Result<Form> {
+    form_with_files(params, Attachments::from([(field.to_owned(), file)]))
+}
+
+/// A form carrying the parameters and every attached file.
+///
+/// # Errors
+///
+/// If the parameters do not serialise to an object, a file is not given as
+/// bytes, or its MIME type is not usable.
+pub(crate) fn form_with_files<P: Serialize>(params: &P, files: Attachments) -> Result<Form> {
+    let mut form = Form::new();
+    for Field { name, value } in text_fields(params)? {
+        form = form.text(name, value);
+    }
+    for (name, file) in files {
+        form = form.part(name, file_part(file)?);
+    }
+    Ok(form)
+}
+
+fn file_part(file: InputFile) -> Result<Part> {
     let InputFile::Bytes {
         filename,
         data,
@@ -90,16 +124,34 @@ pub(crate) fn form_with_file<P: Serialize>(
         ));
     };
 
-    let mut form = Form::new();
-    for Field { name, value } in text_fields(params)? {
-        form = form.text(name, value);
-    }
-
-    let part = Part::bytes(data)
+    Part::bytes(data)
         .file_name(filename)
         .mime_str(&mime_type)
-        .map_err(Error::decode)?;
-    Ok(form.part(field.to_owned(), part))
+        .map_err(Error::decode)
+}
+
+/// Checks that every `attach://` reference in the media has a file, and every
+/// file a reference.
+///
+/// # Errors
+///
+/// [`Error::Serialization`], naming the first reference or file left over.
+pub(crate) fn check_attachments<M: Serialize>(media: &M, files: &Attachments) -> Result<()> {
+    let media = serde_json::to_value(media)?;
+    let referenced: BTreeSet<&str> = MEDIA_FILE_FIELDS
+        .iter()
+        .filter_map(|field| media.get(field)?.as_str()?.strip_prefix("attach://"))
+        .collect();
+    let attached: BTreeSet<&str> = files.keys().map(String::as_str).collect();
+
+    let problem = if let Some(name) = referenced.difference(&attached).next() {
+        format!("the media refers to `attach://{name}`, but no file is attached as `{name}`")
+    } else if let Some(name) = attached.difference(&referenced).next() {
+        format!("a file is attached as `{name}`, but the media has no `attach://{name}`")
+    } else {
+        return Ok(());
+    };
+    Err(serde_json::Error::custom(problem).into())
 }
 
 #[cfg(test)]

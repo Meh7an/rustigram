@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
+use rustigram_api::methods::sending::SendMessage;
 use rustigram_api::BotClient;
 use rustigram_types::inline::InlineQuery;
 use rustigram_types::message::Message;
 use rustigram_types::update::CallbackQuery;
 use rustigram_types::update::{Update, UpdateKind};
 use rustigram_types::user::ChatId;
+
+use crate::error::BotResult;
 
 /// The context object passed to every handler.
 ///
@@ -44,6 +47,9 @@ use rustigram_types::user::ChatId;
 ///     reply.parse_mode(ParseMode::HTML).await?;
 /// }
 /// ```
+///
+/// After a button press, [`ctx.reply_ephemeral(text)`](Context::reply_ephemeral)
+/// sends a message that only the user who pressed the button can see.
 pub struct Context {
     /// The incoming update that triggered this handler.
     pub update: Arc<Update>,
@@ -144,7 +150,7 @@ impl Context {
     /// answer an ephemeral message privately, call [`BotClient::send_message`]
     /// within 15 seconds with `.receiver_user_id(..)` and
     /// `.reply_to_ephemeral(..)`. To answer a button press privately, use
-    /// `.ephemeral_reply(..)` with the identifier of the callback query.
+    /// [`Context::reply_ephemeral`].
     #[must_use]
     pub fn ephemeral_message_id(&self) -> Option<i64> {
         self.message()?.ephemeral_message_id
@@ -154,16 +160,52 @@ impl Context {
     /// `reply_to_message_id` to the incoming message.
     ///
     /// Returns `None` when the update has no associated chat.
-    pub fn reply(
-        &self,
-        text: impl Into<String>,
-    ) -> Option<rustigram_api::methods::sending::SendMessage> {
+    pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
         let chat_id = self.chat_id()?;
         let mut builder = self.bot.send_message(chat_id, text);
         if let Some(msg) = self.message() {
             builder = builder.reply_to(msg.message_id);
         }
         Some(builder)
+    }
+
+    /// Replies to a button press with a message that only the user who pressed
+    /// the button can see.
+    ///
+    /// Works for every callback query, with or without a message, except in
+    /// channel direct messages chats. Send the reply within 15 seconds of the
+    /// press. It does not answer the query, so call
+    /// [`BotClient::answer_callback_query`] too, or the button keeps showing a
+    /// progress bar.
+    ///
+    /// The request never names a chat, so do not set a receiver on the returned
+    /// builder. Needs Bot API 10.4.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::MissingParam`](rustigram_api::Error::MissingParam) if the update
+    /// is not a callback query.
+    ///
+    /// # Example
+    ///
+    /// ```rust,no_run
+    /// use rustigram_bot::{BotResult, Context};
+    ///
+    /// async fn on_press(ctx: Context) -> BotResult<()> {
+    ///     if let Some(query) = ctx.callback_query() {
+    ///         ctx.bot.answer_callback_query(&query.id).await?;
+    ///         ctx.reply_ephemeral("Only you can see this")?.await?;
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn reply_ephemeral(&self, text: impl Into<String>) -> BotResult<SendMessage> {
+        let query = self
+            .callback_query()
+            .ok_or(rustigram_api::Error::MissingParam(
+                "callback_query_id, because the update is not a callback query",
+            ))?;
+        Ok(self.bot.send_ephemeral_reply(&query.id, text))
     }
 
     /// Returns the Web App data from this update's message, if present.

@@ -41,15 +41,25 @@ macro_rules! impl_into_future {
 /// encoding is written in one place here. An ephemeral option lost on the way
 /// would post a private message to the whole chat.
 struct Destination {
-    chat_id: ChatId,
+    chat_id: Option<ChatId>,
     ephemeral_message_parameters: Option<EphemeralMessageParameters>,
 }
 
 impl Destination {
     fn new(chat_id: impl Into<ChatId>) -> Self {
         Self {
-            chat_id: chat_id.into(),
+            chat_id: Some(chat_id.into()),
             ephemeral_message_parameters: None,
+        }
+    }
+
+    /// The user who pressed a button, wherever that was.
+    ///
+    /// No chat is stored, so no setter called later can put one in the request.
+    fn callback_query(id: impl Into<String>) -> Self {
+        Self {
+            chat_id: None,
+            ephemeral_message_parameters: Some(EphemeralMessageParameters::reply(id)),
         }
     }
 
@@ -63,7 +73,7 @@ impl Destination {
             .ephemeral_message_parameters
             .as_ref()
             .map_or(true, |params| params.receiver_user_id.is_some());
-        named.then_some(&self.chat_id)
+        self.chat_id.as_ref().filter(|_| named)
     }
 
     fn receiver_user_id(&mut self, id: i64) {
@@ -208,10 +218,20 @@ impl SendMessage {
         chat_id: impl Into<ChatId>,
         text: impl Into<String>,
     ) -> Self {
+        Self::to(client, Destination::new(chat_id), text)
+    }
+    pub(crate) fn to_callback_query(
+        client: BotClient,
+        callback_query_id: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Self {
+        Self::to(client, Destination::callback_query(callback_query_id), text)
+    }
+    fn to(client: BotClient, destination: Destination, text: impl Into<String>) -> Self {
         Self {
             client,
             params: SendMessageParams {
-                destination: Destination::new(chat_id),
+                destination,
                 text: text.into(),
                 business_connection_id: None,
                 message_thread_id: None,
