@@ -7,46 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
+## [0.13.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.12.0...rustigram-v0.13.0) - 2026-12-31
 
-- `Error::Http` and `Error::Decode` no longer contain the bot token.
-
-  Both were built from `reqwest` errors, which include the request URL, and
-  every Bot API URL contains the token. It appeared in the `Display` output, and
-  for `Error::Http` in the `Debug` output too. The URL is now removed in
-  `From<reqwest::Error>`, so `?` is safe, and the crate no longer converts a
-  `reqwest` error any other way.
-
-  `is_timeout()`, `is_connect()` and the source chain are unchanged.
-  `reqwest::Error::url()` on the inner error now returns `None`.
-
-- `Error::Api` no longer contains the bot token when the server repeats it.
-
-  `description` is text from the server, and for a failed `download_file` it can
-  be a whole error page. A proxy or a local Bot API server may repeat the
-  request path there, and the path contains the token. `post_json`,
-  `post_multipart` and `download_file` now replace the token's secret part with
-  `[REDACTED]`. The rest of the text is unchanged.
-
-- The `Debug` output of `ClientConfig` shows `[REDACTED]` instead of the bot
-  token. The other fields are printed as before.
-
-### Added
-
-- `SetBusinessAccountProfilePhoto::upload`, `PostStory::upload` and
-  `EditStory::upload`, which attach the file's bytes to the request.
-
-  These three methods could not previously be called at all. Telegram refuses a
-  `file_id` or an HTTP URL for profile photos and story content — the spec says
-  both "can't be reused and can only be uploaded as a new file" — so the only
-  accepted form is a multipart upload referenced from inside the nested object
-  as `attach://<name>`. `business.rs` and `stories.rs` sent JSON only, and
-  nothing in either builder could carry bytes.
-
-  `upload` rewrites the reference in the `InputProfilePhoto` or
-  `InputStoryContent` to point at the attachment it registers, so the reference
-  and the part cannot drift apart. Without it the methods behave exactly as
-  before.
+See the [`rustigram` changelog](https://github.com/meh7an/rustigram/blob/main/crates/rustigram/CHANGELOG.md)
+for the full notes, including the one breaking change and how to migrate.
 
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 

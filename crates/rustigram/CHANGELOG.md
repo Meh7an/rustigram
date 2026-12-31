@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.12.0...rustigram-v0.13.0) - 2026-12-31
+
+Keeps the bot token and other secrets out of errors and debug output, and keeps
+a polling bot running when Telegram sends something this version cannot read.
+There is one breaking change, and it only affects code that builds
+`ClientConfig` by hand.
+
 ### Security
 
 **Network and decode errors no longer print the bot token.** These errors
@@ -54,6 +61,25 @@ provider token still prints `None`.
 
 Version 0.12.0 and earlier are affected by all of these.
 
+### Breaking
+
+**`ClientConfig` is now `#[non_exhaustive]`.** It can no longer be built with a
+struct literal from outside the crate. Use the constructor and builder methods,
+which are unchanged:
+
+```rust
+// before — a struct literal was possible, though undocumented
+let config = ClientConfig { token, api_base_url, timeout, max_retries };
+// after
+let config = ClientConfig::new(token)?
+    .api_base_url(api_base_url)
+    .timeout(timeout)
+    .max_retries(max_retries);
+```
+
+Sealing it now means adding future options is no longer a breaking change — the
+same trade already made for the response types in 0.12.0.
+
 ### Added
 
 **Three business and story methods can now send a file.**
@@ -75,24 +101,6 @@ bot.post_story(&connection_id, content, 21_600)
 The reference inside the `InputProfilePhoto` or `InputStoryContent` is rewritten
 to match the attachment, so the two cannot disagree. Omitting `upload` leaves
 the previous behaviour untouched.
-
-### Breaking
-
-**`ClientConfig` is now `#[non_exhaustive]`.** It can no longer be built with a
-struct literal from outside the crate. Use the constructor and builder methods,
-which are unchanged:
-
-```rust
-// before — a struct literal was possible, though undocumented
-let config = ClientConfig { token, api_base_url, timeout, max_retries };
-// after
-let config = ClientConfig::new(token)?.timeout(timeout).max_retries(5);
-```
-
-Sealing it now means adding future options is no longer a breaking change — the
-same trade already made for the response types in 0.12.0.
-
-### Added
 
 **`ClientConfig::test_environment(true)` addresses Telegram's
 [dedicated test environment](https://core.telegram.org/bots/features#dedicated-test-environment).**
@@ -119,6 +127,15 @@ any user: a message containing a bank card number was enough.
 Such an update is now logged as an error with its `update_id` and skipped, and
 the rest of the batch is delivered. The skipped update does not reach a handler.
 A response that is not valid JSON still ends the loop.
+
+### Notes
+
+- **Run `cargo update` when you upgrade.** Security advisories were published for
+  several dependencies, including `rustls`, `serde_json` and `tokio`. This
+  repository's lock file has the fixed versions, but your bot uses its own.
+- **This release supports Bot API 10.2.** Messages containing a bank card number
+  or a TON address, both new in 10.4, are skipped when polling. In webhook mode
+  they are still rejected, and Telegram sends them again.
 
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 

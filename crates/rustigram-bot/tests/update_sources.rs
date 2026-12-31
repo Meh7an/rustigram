@@ -175,7 +175,7 @@ async fn the_offset_follows_the_last_update_in_the_batch() {
 
 /// One undecodable update costs only itself, not the batch around it.
 ///
-/// Before 0.12.1 the whole batch failed to decode, and the updates either side
+/// Before 0.13.0 the whole batch failed to decode, and the updates either side
 /// of the bad one were lost with it.
 #[tokio::test]
 async fn an_undecodable_update_is_skipped_and_its_neighbours_survive() {

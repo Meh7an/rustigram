@@ -7,16 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
+## [0.13.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.12.0...rustigram-v0.13.0) - 2026-12-31
 
-- The `Debug` output of `WebhookConfig` shows `[REDACTED]` instead of the
-  webhook secret. It still shows whether a secret is set: `Some("[REDACTED]")`
-  or `None`. The address is printed as before.
-
-### Fixed
-
-- `LongPoller::next_batch` skips and logs an update it cannot decode instead of
-  failing the whole batch, which used to end `Dispatcher::polling`.
+See the [`rustigram` changelog](https://github.com/meh7an/rustigram/blob/main/crates/rustigram/CHANGELOG.md)
+for the full notes, including the one breaking change and how to migrate.
 
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 

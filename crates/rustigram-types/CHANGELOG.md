@@ -7,12 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
+## [0.13.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.12.0...rustigram-v0.13.0) - 2026-12-31
 
-- The `Debug` output of `InputInvoiceMessageContent` shows `[REDACTED]` instead
-  of the payment provider token, also when the invoice is printed as part of an
-  inline query result. It still shows whether a token is set:
-  `Some("[REDACTED]")` or `None`. The other fields are printed as before.
+See the [`rustigram` changelog](https://github.com/meh7an/rustigram/blob/main/crates/rustigram/CHANGELOG.md)
+for the full notes, including the one breaking change and how to migrate.
 
 ## [0.12.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.11.0...rustigram-v0.12.0) - 2026-08-16
 
