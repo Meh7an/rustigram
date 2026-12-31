@@ -46,7 +46,7 @@ mod chat_id {
 
 #[cfg(test)]
 mod user {
-    use rustigram_types::user::User;
+    use rustigram_types::user::{BotFullInfo, User};
 
     // `User` is `#[non_exhaustive]`, so struct-literal construction -- including
     // `..Default::default()` -- is unavailable from this crate.
@@ -81,6 +81,99 @@ mod user {
     fn mention_without_username() {
         let u = make_user("Charlie", None, None);
         assert_eq!(u.mention(), None);
+    }
+
+    fn make_bot(username: Option<&str>) -> BotFullInfo {
+        let mut bot = BotFullInfo::default();
+        bot.id = 7;
+        bot.first_name = "Echo".to_owned();
+        bot.username = username.map(str::to_owned);
+        bot.can_join_groups = true;
+        bot
+    }
+
+    #[test]
+    fn a_default_bot_full_info_is_a_bot() {
+        assert!(BotFullInfo::default().is_bot);
+    }
+
+    #[test]
+    fn bot_full_info_mentions_its_username() {
+        assert_eq!(
+            make_bot(Some("echo_bot")).mention(),
+            Some("@echo_bot".to_owned())
+        );
+        assert_eq!(make_bot(None).mention(), None);
+    }
+
+    #[test]
+    fn bot_full_info_converts_into_a_user() {
+        let mut expected = make_user("Echo", None, Some("echo_bot"));
+        expected.id = 7;
+        expected.is_bot = true;
+
+        assert_eq!(User::from(make_bot(Some("echo_bot"))), expected);
+    }
+}
+
+#[cfg(test)]
+mod story {
+    use rustigram_types::story::{AreaPosition, StoryArea, StoryAreaType};
+    use serde_json::json;
+
+    #[test]
+    fn area_position_round_trips_inside_a_story_area() {
+        let area = StoryArea {
+            position: AreaPosition {
+                x_percentage: 50.5,
+                y_percentage: 25.5,
+                width_percentage: 30.5,
+                height_percentage: 10.5,
+                rotation_angle: 45.5,
+                corner_radius_percentage: 5.5,
+            },
+            kind: StoryAreaType::Link {
+                url: "https://example.com".to_owned(),
+            },
+        };
+        let wire = json!({
+            "position": {
+                "x_percentage": 50.5,
+                "y_percentage": 25.5,
+                "width_percentage": 30.5,
+                "height_percentage": 10.5,
+                "rotation_angle": 45.5,
+                "corner_radius_percentage": 5.5
+            },
+            "type": { "type": "link", "url": "https://example.com" }
+        });
+        assert_eq!(serde_json::to_value(&area).unwrap(), wire);
+
+        let back: StoryArea = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&back).unwrap(), wire);
+    }
+
+    /// Code written before the rename builds a `StoryAreaPosition` by name, from
+    /// the module or from the crate root, and hands it to a `StoryArea`.
+    #[test]
+    #[allow(deprecated)]
+    fn the_old_name_of_area_position_still_compiles() {
+        let position = rustigram_types::story::StoryAreaPosition {
+            x_percentage: 1.0,
+            y_percentage: 2.0,
+            width_percentage: 3.0,
+            height_percentage: 4.0,
+            rotation_angle: 5.0,
+            corner_radius_percentage: 6.0,
+        };
+        let from_the_root: rustigram_types::StoryAreaPosition = position;
+        let area = StoryArea {
+            position: from_the_root,
+            kind: StoryAreaType::UniqueGift {
+                name: "gift".to_owned(),
+            },
+        };
+        assert_eq!(area.position.corner_radius_percentage, 6.0);
     }
 }
 
@@ -216,12 +309,62 @@ mod poll {
 
 #[cfg(test)]
 mod rich_message {
+    use rustigram_types::chat::Location;
     use rustigram_types::file::{InputMediaPhoto, InputMediaVoiceNote};
     use rustigram_types::rich_message::{
-        InputRichBlock, InputRichBlockListItem, InputRichBlockParagraph,
+        InputRichBlock, InputRichBlockListItem, InputRichBlockMap, InputRichBlockParagraph,
         InputRichBlockSectionHeading, InputRichMessage, InputRichMessageMedia,
-        InputRichMessageMediaKind, RichText,
+        InputRichMessageMediaKind, RichBlockCaption, RichText,
     };
+    use serde_json::json;
+
+    fn istanbul() -> Location {
+        Location {
+            latitude: 41.0,
+            longitude: 29.0,
+            horizontal_accuracy: None,
+            live_period: None,
+            heading: None,
+            proximity_alert_radius: None,
+        }
+    }
+
+    #[test]
+    fn a_map_block_without_zoom_and_size_leaves_them_out() {
+        let block = InputRichBlock::Map(InputRichBlockMap::new(istanbul()));
+        assert_eq!(
+            serde_json::to_value(&block).unwrap(),
+            json!({
+                "type": "map",
+                "location": { "latitude": 41.0, "longitude": 29.0 }
+            })
+        );
+    }
+
+    #[test]
+    fn a_map_block_sends_what_was_set() {
+        let caption = RichBlockCaption {
+            text: RichText::Plain("Istanbul".to_owned()),
+            credit: None,
+        };
+        let block = InputRichBlock::Map(
+            InputRichBlockMap::new(istanbul())
+                .zoom(15)
+                .size(600, 400)
+                .caption(caption),
+        );
+        assert_eq!(
+            serde_json::to_value(&block).unwrap(),
+            json!({
+                "type": "map",
+                "location": { "latitude": 41.0, "longitude": 29.0 },
+                "zoom": 15,
+                "width": 600,
+                "height": 400,
+                "caption": { "text": "Istanbul" }
+            })
+        );
+    }
 
     #[test]
     fn input_media_voice_note_round_trip() {

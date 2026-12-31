@@ -515,7 +515,7 @@ impl BotClient {
 
     // ── Getters ───────────────────────────────────────────────────────────────
 
-    /// Calls `getMe` — returns basic information about the bot.
+    /// Calls `getMe` — returns full information about the bot itself.
     pub fn get_me(&self) -> GetMe {
         GetMe::new(self.clone())
     }

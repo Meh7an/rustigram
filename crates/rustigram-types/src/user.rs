@@ -35,48 +35,6 @@ pub struct User {
     /// `true` if this user added the bot to the attachment menu.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub added_to_attachment_menu: Option<bool>,
-
-    /// Bots only — `true` if the bot can be invited to groups.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub can_join_groups: Option<bool>,
-
-    /// Bots only — `true` if privacy mode is disabled for the bot.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub can_read_all_group_messages: Option<bool>,
-
-    /// Bots only — `true` if the bot supports inline queries.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub supports_inline_queries: Option<bool>,
-
-    /// Bots only — `true` if the bot can be connected to a Telegram Business account.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub can_connect_to_business: Option<bool>,
-
-    /// Bots only — `true` if the bot has a main Web App.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub has_main_web_app: Option<bool>,
-
-    /// Bots only — `true` if the bot has forum topic mode enabled in private chats.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub has_topics_enabled: Option<bool>,
-
-    /// Bots only — `true` if the bot allows users to create and delete topics in private chats.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub allows_users_to_create_topics: Option<bool>,
-
-    /// Bots only — `true` if other bots can be created to be controlled by this bot.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub can_manage_bots: Option<bool>,
-
-    /// Bots only — `true` if the bot supports guest queries from chats it is not a member of.
-    /// Returned only in `getMe`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub supports_guest_queries: Option<bool>,
-
-    /// Bots only — `true` if the bot supports join request queries and can be assigned to
-    /// process them. Returned only in `getMe`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub supports_join_request_queries: Option<bool>,
 }
 
 impl User {
@@ -92,8 +50,143 @@ impl User {
     /// Returns a `@username` mention string if available.
     #[must_use]
     pub fn mention(&self) -> Option<String> {
-        self.username.as_ref().map(|u| format!("@{u}"))
+        at_mention(self.username.as_deref())
     }
+}
+
+impl From<BotFullInfo> for User {
+    /// Keeps the four fields a [`User`] shares with [`BotFullInfo`] and drops
+    /// the rest.
+    fn from(bot: BotFullInfo) -> Self {
+        Self {
+            id: bot.id,
+            is_bot: bot.is_bot,
+            first_name: bot.first_name,
+            username: bot.username,
+            ..Self::default()
+        }
+    }
+}
+
+/// Full information about the bot itself, returned by
+/// [`getMe`](https://core.telegram.org/bots/api#getme).
+///
+/// A capability the server does not mention reads as `false`: a local Bot API
+/// server that predates a field never sends it.
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BotFullInfo {
+    /// Unique identifier for this bot.
+    pub id: i64,
+
+    /// Always `true`.
+    pub is_bot: bool,
+
+    /// Bot's first name.
+    pub first_name: String,
+
+    /// Bot's username.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+
+    /// All active usernames of the bot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_usernames: Option<Vec<String>>,
+
+    /// `true` if the bot can be added to groups.
+    #[serde(default)]
+    pub can_join_groups: bool,
+
+    /// `true` if privacy mode is disabled for the bot.
+    #[serde(default)]
+    pub can_read_all_group_messages: bool,
+
+    /// `true` if the bot supports guest queries from chats it is not a member of.
+    #[serde(default)]
+    pub supports_guest_queries: bool,
+
+    /// `true` if the bot supports inline queries.
+    #[serde(default)]
+    pub supports_inline_queries: bool,
+
+    /// Placeholder for inline queries, shown in the input field after the bot's
+    /// username. `None` if the default placeholder is used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inline_query_placeholder: Option<String>,
+
+    /// `true` if the bot requests the location of the user with every inline query.
+    #[serde(default)]
+    pub needs_inline_query_location: bool,
+
+    /// `true` if the bot can be connected to a user account to manage it.
+    #[serde(default)]
+    pub can_connect_to_business: bool,
+
+    /// `true` if the bot has a main Web App.
+    #[serde(default)]
+    pub has_main_web_app: bool,
+
+    /// `true` if the bot has forum topic mode enabled in private chats.
+    #[serde(default)]
+    pub has_topics_enabled: bool,
+
+    /// `true` if the bot allows users to create and delete topics in private chats.
+    #[serde(default)]
+    pub allows_users_to_create_topics: bool,
+
+    /// `true` if topics in private chats with the bot are shown in a sidebar.
+    #[serde(default)]
+    pub has_topic_sidebar: bool,
+
+    /// `true` if other bots can be created to be controlled by the bot.
+    #[serde(default)]
+    pub can_manage_bots: bool,
+
+    /// `true` if the bot supports join request queries and can be assigned to
+    /// process them.
+    #[serde(default)]
+    pub supports_join_request_queries: bool,
+}
+
+impl BotFullInfo {
+    /// Returns a `@username` mention string if available.
+    #[must_use]
+    pub fn mention(&self) -> Option<String> {
+        at_mention(self.username.as_deref())
+    }
+}
+
+impl Default for BotFullInfo {
+    /// An unnamed bot with no capabilities. `is_bot` is `true`, as it always is.
+    fn default() -> Self {
+        Self {
+            id: 0,
+            is_bot: true,
+            first_name: String::new(),
+            username: None,
+            active_usernames: None,
+            can_join_groups: false,
+            can_read_all_group_messages: false,
+            supports_guest_queries: false,
+            supports_inline_queries: false,
+            inline_query_placeholder: None,
+            needs_inline_query_location: false,
+            can_connect_to_business: false,
+            has_main_web_app: false,
+            has_topics_enabled: false,
+            allows_users_to_create_topics: false,
+            has_topic_sidebar: false,
+            can_manage_bots: false,
+            supports_join_request_queries: false,
+        }
+    }
+}
+
+fn at_mention(username: Option<&str>) -> Option<String> {
+    username.map(|name| format!("@{name}"))
 }
 
 /// Container for a user's profile photos.

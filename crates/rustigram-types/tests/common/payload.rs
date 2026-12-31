@@ -262,8 +262,9 @@ macro_rules! dispatch {
 dispatch! {
     // Types with a Rust type of the same name.
     direct: [
-        AcceptedGiftTypes, AffiliateInfo, Animation, Audio, BackgroundFill, BackgroundType,
-        Birthdate, BotAccessSettings, BotCommand, BotCommandScope, BotDescription, BotName,
+        AcceptedGiftTypes, AffiliateInfo, Animation, AreaPosition, Audio, BackgroundFill,
+        BackgroundType, Birthdate, BotAccessSettings, BotCommand, BotCommandScope,
+        BotDescription, BotFullInfo, BotName,
         BotShortDescription, BotSubscriptionUpdated, BusinessBotRights, BusinessConnection,
         BusinessIntro, BusinessLocation, BusinessMessagesDeleted, BusinessOpeningHours,
         BusinessOpeningHoursInterval, CallbackGame, CallbackQuery, Chat,
@@ -301,7 +302,7 @@ dispatch! {
         RichBlockCaption, RichBlockListItem, RichBlockTableCell, RichMessage, RichText,
         SentGuestMessage, SentWebAppMessage, SharedUser, ShippingAddress, ShippingOption,
         ShippingQuery, StarAmount, StarTransaction, StarTransactions, Sticker, StickerSet,
-        Story, StoryArea, StoryAreaPosition, StoryAreaType, SuccessfulPayment,
+        Story, StoryArea, StoryAreaType, SuccessfulPayment,
         SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined,
         SuggestedPostInfo, SuggestedPostPaid, SuggestedPostParameters, SuggestedPostPrice,
         SuggestedPostRefunded, SwitchInlineQueryChosenChat, TextQuote, TransactionPartner,

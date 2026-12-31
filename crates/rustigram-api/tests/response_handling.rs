@@ -50,6 +50,76 @@ async fn a_successful_response_decodes_into_its_result_type() {
     assert_eq!(sent.chat.id, 42);
 }
 
+/// `getMe` from a 10.5 server keeps every field it was sent.
+#[tokio::test]
+async fn get_me_decodes_every_field() {
+    let sent = json!({
+        "id": 123_456,
+        "is_bot": true,
+        "first_name": "Echo",
+        "username": "echo_bot",
+        "active_usernames": ["echo_bot", "echo"],
+        "can_join_groups": true,
+        "can_read_all_group_messages": false,
+        "supports_guest_queries": true,
+        "supports_inline_queries": true,
+        "inline_query_placeholder": "Say something",
+        "needs_inline_query_location": true,
+        "can_connect_to_business": false,
+        "has_main_web_app": true,
+        "has_topics_enabled": true,
+        "allows_users_to_create_topics": false,
+        "has_topic_sidebar": true,
+        "can_manage_bots": false,
+        "supports_join_request_queries": true
+    });
+    let (server, client) = mock::spawn().await;
+    mock::mount_ok(&server, "getMe", sent.clone()).await;
+
+    let me = client.get_me().await.expect("a 10.5 getMe decodes");
+
+    assert_eq!(
+        serde_json::to_value(&me).expect("a BotFullInfo encodes"),
+        sent
+    );
+}
+
+/// `getMe` from a 10.2 server, which knows none of the newer fields, decodes.
+#[tokio::test]
+async fn get_me_decodes_a_response_from_an_older_server() {
+    let (server, client) = mock::spawn().await;
+    mock::mount_ok(
+        &server,
+        "getMe",
+        json!({
+            "id": 123_456,
+            "is_bot": true,
+            "first_name": "Echo",
+            "username": "echo_bot",
+            "can_join_groups": true,
+            "can_read_all_group_messages": false,
+            "supports_inline_queries": true,
+            "can_connect_to_business": false,
+            "has_main_web_app": false,
+            "has_topics_enabled": false,
+            "allows_users_to_create_topics": false,
+            "can_manage_bots": false,
+            "supports_guest_queries": false,
+            "supports_join_request_queries": false
+        }),
+    )
+    .await;
+
+    let me = client.get_me().await.expect("a 10.2 getMe decodes");
+
+    assert!(me.can_join_groups);
+    assert!(me.supports_inline_queries);
+    assert!(!me.needs_inline_query_location);
+    assert!(!me.has_topic_sidebar);
+    assert_eq!(me.active_usernames, None);
+    assert_eq!(me.inline_query_placeholder, None);
+}
+
 /// `ok: true` with a null result is an error, not a panic.
 ///
 /// Telegram does not normally do this, but a proxy or a local Bot API server

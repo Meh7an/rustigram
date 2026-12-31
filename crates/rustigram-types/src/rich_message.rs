@@ -943,19 +943,62 @@ pub struct InputRichBlockDetails {
 ///
 /// The map's width and height must not exceed 10000 in total. The width and
 /// height ratio must be at most 20.
+///
+/// `#[non_exhaustive]`: build one with [`InputRichBlockMap::new`], so that Bot
+/// API field additions stay non-breaking.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct InputRichBlockMap {
     /// Location of the center of the map.
     pub location: Location,
     /// Map zoom level; 0–24.
-    pub zoom: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<u8>,
     /// Map width; 0–10000.
-    pub width: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
     /// Map height; 0–10000.
-    pub height: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
     /// Caption of the block.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<RichBlockCaption>,
+}
+
+impl InputRichBlockMap {
+    /// Creates a map centered on `location`, leaving zoom and size to Telegram.
+    #[must_use]
+    pub fn new(location: Location) -> Self {
+        Self {
+            location,
+            zoom: None,
+            width: None,
+            height: None,
+            caption: None,
+        }
+    }
+
+    /// Sets the zoom level; 0–24.
+    #[must_use]
+    pub fn zoom(mut self, zoom: u8) -> Self {
+        self.zoom = Some(zoom);
+        self
+    }
+
+    /// Sets the width and height of the map.
+    #[must_use]
+    pub fn size(mut self, width: u32, height: u32) -> Self {
+        self.width = Some(width);
+        self.height = Some(height);
+        self
+    }
+
+    /// Sets the caption of the block.
+    #[must_use]
+    pub fn caption(mut self, caption: RichBlockCaption) -> Self {
+        self.caption = Some(caption);
+        self
+    }
 }
 
 /// An animation block (`<video>`). Caption on the inner media is ignored —

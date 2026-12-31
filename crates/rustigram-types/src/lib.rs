@@ -22,7 +22,7 @@
 //! | [`managed_bot`] | [`managed_bot::ManagedBotCreated`] |
 //! | [`message`] | [`message::Message`], [`message::MessageEntity`], [`message::ParseMode`], reply types |
 //! | [`update`] | [`update::Update`], [`update::UpdateKind`], [`update::CallbackQuery`], [`update::BusinessBotRights`] |
-//! | [`user`] | [`user::User`], [`user::ChatId`], [`user::BotCommand`] |
+//! | [`user`] | [`user::User`], [`user::BotFullInfo`], [`user::ChatId`], [`user::BotCommand`] |
 //! | [`keyboard`] | Inline and reply keyboards, [`keyboard::ReplyMarkup`] |
 //! | [`payments`] | [`payments::LabeledPrice`], invoices, Star transactions, [`payments::TransactionPartner`], [`payments::OwnedGift`] |
 //! | [`poll`] | [`poll::Poll`], [`poll::PollAnswer`], [`poll::InputPollOption`] |
@@ -215,9 +215,11 @@ pub use shared::{ChatShared, SharedUser, UsersShared};
 pub use sticker::{
     InputSticker, MaskPoint, MaskPosition, Sticker, StickerFormat, StickerSet, StickerType,
 };
+#[allow(deprecated)]
+pub use story::StoryAreaPosition;
 pub use story::{
-    InputStoryContent, InputStoryContentPhoto, InputStoryContentVideo, LocationAddress, Story,
-    StoryArea, StoryAreaPosition, StoryAreaType,
+    AreaPosition, InputStoryContent, InputStoryContentPhoto, InputStoryContentVideo,
+    LocationAddress, Story, StoryArea, StoryAreaType,
 };
 pub use suggested_post::{
     SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo,
@@ -232,8 +234,9 @@ pub use update::{
     ReactionCount, Update, UpdateKind, UserChatBoosts,
 };
 pub use user::{
-    BotAccessSettings, BotCommand, BotCommandScope, BotDescription, BotName, BotShortDescription,
-    ChatAdministratorRights, ChatId, User, UserProfileAudios, UserProfilePhotos,
+    BotAccessSettings, BotCommand, BotCommandScope, BotDescription, BotFullInfo, BotName,
+    BotShortDescription, ChatAdministratorRights, ChatId, User, UserProfileAudios,
+    UserProfilePhotos,
 };
 pub use video_chat::{
     VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled, VideoChatStarted,

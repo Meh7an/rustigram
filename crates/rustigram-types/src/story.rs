@@ -10,21 +10,25 @@ pub struct Story {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-/// The position and size of a story area overlay.
-pub struct StoryAreaPosition {
-    /// Horizontal position as a percentage of the story width (0–100).
+/// The position of a rectangular area on a story media or a TON wallet card.
+pub struct AreaPosition {
+    /// Abscissa of the area's center, as a percentage of the media or card width.
     pub x_percentage: f64,
-    /// Vertical position as a percentage of the story height (0–100).
+    /// Ordinate of the area's center, as a percentage of the media or card height.
     pub y_percentage: f64,
-    /// Width of the area as a percentage of the story width (0–100).
+    /// Width of the area, as a percentage of the media or card width.
     pub width_percentage: f64,
-    /// Height of the area as a percentage of the story height (0–100).
+    /// Height of the area, as a percentage of the media or card height.
     pub height_percentage: f64,
-    /// Rotation angle of the area in degrees (0–360).
+    /// Clockwise rotation angle of the area in degrees (0–360).
     pub rotation_angle: f64,
-    /// Corner radius of the area as a percentage of the shorter side (0–100).
+    /// Radius of the corner rounding, as a percentage of the media or card width.
     pub corner_radius_percentage: f64,
 }
+
+/// The name [`AreaPosition`] had before Bot API 10.4.
+#[deprecated(since = "0.15.0", note = "renamed to `AreaPosition`")]
+pub type StoryAreaPosition = AreaPosition;
 
 /// The type of interactive area overlaid on a story.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -95,7 +99,7 @@ pub struct LocationAddress {
 /// unique gift labels. Used when posting stories via the Business API.
 pub struct StoryArea {
     /// Position and size of the area.
-    pub position: StoryAreaPosition,
+    pub position: AreaPosition,
     /// Type and content of the area.
     #[serde(rename = "type")]
     pub kind: StoryAreaType,

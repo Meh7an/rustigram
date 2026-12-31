@@ -1,14 +1,4 @@
 {
-  "M2.1": {
-    "about": "BotFullInfo, AreaPosition and the map block",
-    "types": ["BotFullInfo"],
-    "renamed_types": { "AreaPosition": "StoryAreaPosition" },
-    "now_optional": [
-      "InputRichBlockMap.height",
-      "InputRichBlockMap.width",
-      "InputRichBlockMap.zoom"
-    ]
-  },
   "M2.2": {
     "about": "Keyboards, and types that are painful to build",
     "types": ["DisabledButton"],

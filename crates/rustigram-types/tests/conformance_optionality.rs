@@ -272,6 +272,47 @@ fn a_chat_full_info_decodes_without_accent_color_id() {
     );
 }
 
+/// A `BotFullInfo` decodes without any one of its capabilities.
+///
+/// The spec marks them all required, so the structural check above cannot cover
+/// them either. A local Bot API server that predates one never sends it, and
+/// `getMe` is often the first call a bot makes.
+#[test]
+fn a_bot_full_info_decodes_without_any_one_capability() {
+    let spec = common::load();
+    let full = payload(&spec, "BotFullInfo", Fill::All, 0).expect("a BotFullInfo payload builds");
+    let capabilities: Vec<&String> = spec.types["BotFullInfo"]
+        .iter()
+        .filter(|(_, field)| field.kind() == "Boolean")
+        .map(|(name, _)| name)
+        .collect();
+    assert!(
+        capabilities.len() >= 12,
+        "only {} capabilities were found: {capabilities:?}",
+        capabilities.len()
+    );
+
+    let mut failures = Vec::new();
+    for name in capabilities {
+        let mut older = full.clone();
+        older
+            .as_object_mut()
+            .expect("a BotFullInfo is an object")
+            .remove(name);
+        match round_trip_by_name("BotFullInfo", &older) {
+            Ok(encoded) if encoded[name] == json!(false) => {}
+            Ok(encoded) => failures.push(format!("  {name}: read as {}", encoded[name])),
+            Err(why) => failures.push(format!("  {name}: {why}")),
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} capability(ies) do not read as `false` when the server leaves them out:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
 /// Every type the optionality sweep covers is one the dispatch table knows.
 ///
 /// Keeps this file honest about its own scope: it inherits the round-trip

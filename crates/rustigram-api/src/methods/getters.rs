@@ -3,7 +3,7 @@ use crate::error::Result;
 use rustigram_types::chat::ChatFullInfo;
 use rustigram_types::chat_member::ChatMember;
 use rustigram_types::file::File;
-use rustigram_types::user::{ChatId, User, UserProfilePhotos};
+use rustigram_types::user::{BotFullInfo, ChatId, UserProfilePhotos};
 use serde::Serialize;
 use std::future::{Future, IntoFuture};
 use std::pin::Pin;
@@ -35,7 +35,7 @@ impl GetMe {
     }
 }
 impl IntoFuture for GetMe {
-    type Output = Result<User>;
+    type Output = Result<BotFullInfo>;
     type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move { self.client.post_json("getMe", &serde_json::json!({})).await })
