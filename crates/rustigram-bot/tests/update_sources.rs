@@ -62,10 +62,12 @@ fn update_with_entity(id: i64, kind: &str) -> Value {
 
 /// An update no version of this crate can decode, but whose id is readable.
 ///
-/// The entity kind is invented rather than borrowed from a newer Bot API, so
-/// these tests keep testing the skip once that version is supported.
+/// A required field has the wrong type. An unknown kind would not do: the crate
+/// keeps those, and the update would be delivered.
 fn undecodable(id: i64) -> Value {
-    update_with_entity(id, "kind_no_bot_api_version_has")
+    let mut update = update_with_entity(id, "bold");
+    update["message"]["date"] = json!("not a timestamp");
+    update
 }
 
 /// Answers `getUpdates` with each body in turn, repeating the last one forever.
@@ -331,21 +333,34 @@ async fn a_decode_error_is_fatal() {
     );
 }
 
-/// A message containing a bank card number does not stop the bot.
+/// A message containing a bank card number reaches a handler.
 ///
-/// The case that prompted the skip: Bot API 10.4 added this entity kind, so any
-/// user could end the polling loop by typing a card number.
+/// Bot API 10.4 added this entity kind. Any user could end the polling loop by
+/// typing a card number, and once undecodable updates were skipped, the message
+/// was still lost. The invented kind stands for whatever Telegram adds next.
 #[tokio::test]
-async fn a_bank_card_number_does_not_end_the_polling_loop() {
+async fn a_message_is_delivered_whatever_its_entity_kinds() {
     let server = script(vec![
         json!({ "ok": true, "result": [update_with_entity(10, "bank_card_number")] }),
-        batch(&[11]),
+        json!({ "ok": true, "result": [
+            update_with_entity(11, "kind_no_bot_api_version_has")
+        ] }),
         json!({ "ok": false, "error_code": 401, "description": "Unauthorized" }),
     ])
     .await;
 
-    let dispatcher = Dispatcher::builder(client_without_retries(&server.uri())).build();
+    let (tx, mut rx) = reports();
+    let dispatcher = Dispatcher::builder(client_without_retries(&server.uri()))
+        .on(filters::message(), reporting(&tx, "delivered"))
+        .build();
     let outcome = poll_until_fatal(dispatcher).await;
+
+    for delivered in 0..2 {
+        let arrived = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .unwrap_or_else(|_| panic!("only {delivered} of 2 messages reached a handler"));
+        assert_eq!(arrived, Some("delivered"));
+    }
 
     assert!(
         matches!(

@@ -13,13 +13,14 @@
 //! would have turned working code into a bug.
 //!
 //! So this tests behaviour instead. For each union member it feeds serde an
-//! object carrying only that member's discriminant and asserts the error is not
-//! `unknown variant`. A recognised discriminant fails later, on a missing field;
-//! an unrecognised one fails immediately at the tag. That distinction is the
-//! entire property, and it needs no fixture data at all.
+//! object carrying only that member's discriminant. A recognised discriminant
+//! fails later, on a missing field. An unrecognised one either fails at the tag
+//! with `unknown variant`, or decodes as the enum's `Unknown` fallback. That
+//! distinction is the entire property, and it needs no fixture data at all.
 
 mod common;
 
+use common::payload::uses_fallback;
 use rustigram_types::background::{BackgroundFill, BackgroundType};
 use rustigram_types::chat_member::ChatMember;
 use rustigram_types::file::{InputMedia, InputPaidMedia, InputProfilePhoto};
@@ -37,8 +38,9 @@ use rustigram_types::user::BotCommandScope;
 /// recognised the discriminant.
 type TryTag = fn(&str) -> Result<(), String>;
 
-fn probe<T: serde::de::DeserializeOwned>(json: &str) -> Result<(), String> {
+fn probe<T: serde::de::DeserializeOwned + std::fmt::Debug>(json: &str) -> Result<(), String> {
     match serde_json::from_str::<T>(json) {
+        Ok(value) if uses_fallback(&value) => Err(format!("no error, it became {value:?}")),
         Ok(_) => Ok(()),
         Err(e) => {
             let message = e.to_string();
@@ -136,7 +138,7 @@ fn every_discriminant_is_recognised() {
             if let Err(e) = try_tag(&json) {
                 failures.push(format!(
                     "  {union_name}: Telegram sends {tag}=\"{discriminant}\" for {member}, \
-                     but the enum rejects it\n      serde said: {e}"
+                     but the enum has no variant for it\n      serde said: {e}"
                 ));
             }
         }
@@ -191,18 +193,23 @@ fn table_covers_every_tagged_union_in_the_spec() {
 /// The probe must actually reject a wrong discriminant.
 ///
 /// A probe that returned `Ok` for everything would make the test above pass
-/// unconditionally — the exact failure mode this suite exists to prevent.
+/// unconditionally — the exact failure mode this suite exists to prevent. Both
+/// kinds of enum are tried, because each says no in its own way: one rejects
+/// the tag, the other keeps it as unknown.
 #[test]
 fn the_probe_rejects_an_unknown_discriminant() {
-    let bogus = probe::<RichBlock>(r#"{"type":"definitely_not_a_block"}"#);
-    assert!(
-        bogus.is_err(),
-        "the probe accepted a discriminant that does not exist"
-    );
-    assert!(bogus.unwrap_err().contains("unknown variant"));
+    let bogus = r#"{"type":"definitely_not_a_block"}"#;
+
+    let rejected = probe::<InputRichBlock>(bogus).expect_err("an enum without a fallback");
+    assert!(rejected.contains("unknown variant"), "got: {rejected}");
+
+    let kept = probe::<RichBlock>(bogus).expect_err("an enum with a fallback");
+    assert!(kept.contains("Unknown("), "got: {kept}");
 
     // And a real one is accepted, so the probe is not simply always failing.
-    assert!(probe::<RichBlock>(r#"{"type":"heading"}"#).is_ok());
+    let heading = r#"{"type":"heading"}"#;
+    assert!(probe::<InputRichBlock>(heading).is_ok());
+    assert!(probe::<RichBlock>(heading).is_ok());
 }
 
 /// The abbreviated `RichBlock` variants are the ones most likely to be

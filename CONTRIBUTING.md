@@ -16,6 +16,7 @@ way — a test that needs the internet is a test that fails on a train.
 | Area | Where | What it establishes |
 |---|---|---|
 | Spec conformance | `crates/rustigram-types/tests/conformance_*.rs` | Every type in the Bot API decodes, re-encodes, and keeps its fields |
+| Unknown kinds | `unknown_kinds.rs` | A kind the crate does not know never costs the message, and a known kind that is broken is still an error |
 | Public surface | `conformance_surface.rs` | No orphan types, no untyped `serde_json::Value` escape hatches |
 | Request construction | `crates/rustigram-api/tests/request_construction.rs` | Every method is reachable and puts its required parameters on the wire |
 | Send paths | `media_send_paths.rs` | A media option survives whichever way the file travels |

@@ -2,6 +2,7 @@ use crate::chat::Chat;
 use crate::file::PhotoSize;
 use crate::gifts::{Gift, UniqueGift};
 use crate::message::MessageEntity;
+use crate::unknown::{deserialize_by_type, UnknownKind};
 use crate::user::User;
 use serde::{Deserialize, Serialize};
 
@@ -507,8 +508,11 @@ pub struct PaidMediaVideo {
 ///
 /// The `preview` variant is what a user sees before purchasing; the others
 /// carry the real media once it has been bought.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum PaidMedia {
     /// A preview shown before purchase.
     Preview(PaidMediaPreview),
@@ -518,7 +522,17 @@ pub enum PaidMedia {
     Video(PaidMediaVideo),
     /// A live photo.
     LivePhoto(PaidMediaLivePhoto),
+    /// Paid media of a kind this version of rustigram does not know.
+    #[serde(untagged)]
+    Unknown(UnknownKind),
 }
+
+deserialize_by_type!(PaidMedia {
+    "preview" => Preview,
+    "photo" => Photo,
+    "video" => Video,
+    "live_photo" => LivePhoto,
+});
 
 /// Information about paid media attached to a message.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

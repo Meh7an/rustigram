@@ -11,6 +11,7 @@ use super::Spec;
 use rustigram_types::*;
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Map, Value};
+use std::fmt::Debug;
 
 /// Which fields a generated payload carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,11 +183,50 @@ fn value_for(spec: &Spec, kind: &str, fill: Fill, depth: usize) -> Result<Value,
 
 // ─── Round tripping ──────────────────────────────────────────────────────────
 
+/// A value after a trip through the crate and back.
+pub struct Decoded {
+    pub encoded: Value,
+    /// Whether any part of it was kept as unknown rather than understood.
+    pub used_fallback: bool,
+}
+
 /// Deserialises `json` as `T` and serialises it back.
-pub fn round_trip<T: DeserializeOwned + Serialize>(json: &Value) -> Result<Value, String> {
+pub fn decode<T: DeserializeOwned + Serialize + Debug>(json: &Value) -> Result<Decoded, String> {
     let value: T = serde_json::from_value(json.clone())
         .map_err(|e| format!("did not decode: {e}\n      payload: {json}"))?;
-    serde_json::to_value(&value).map_err(|e| format!("did not re-encode: {e}"))
+    let encoded = serde_json::to_value(&value).map_err(|e| format!("did not re-encode: {e}"))?;
+    Ok(Decoded {
+        encoded,
+        used_fallback: uses_fallback(&value),
+    })
+}
+
+/// Whether an `Unknown` variant appears anywhere in `value`.
+///
+/// Read from the `Debug` output, which is the one rendering that names the
+/// variant at any depth. The JSON cannot tell: an unknown kind encodes back to
+/// exactly what was sent, which is the point of it.
+pub fn uses_fallback<T: Debug>(value: &T) -> bool {
+    format!("{value:?}").contains("Unknown(")
+}
+
+/// [`decode`], for a payload the spec documents.
+///
+/// Landing in a fallback is a failure here. It round-trips perfectly, so without
+/// this check a kind the crate forgot would look fully supported.
+pub fn round_trip<T: DeserializeOwned + Serialize + Debug>(json: &Value) -> Result<Value, String> {
+    understood(decode::<T>(json)?)
+}
+
+fn understood(decoded: Decoded) -> Result<Value, String> {
+    if decoded.used_fallback {
+        Err(format!(
+            "landed in the `Unknown` fallback instead of its own variant: {}",
+            decoded.encoded
+        ))
+    } else {
+        Ok(decoded.encoded)
+    }
 }
 
 /// Maps every spec type name to the Rust type that must carry it.
@@ -197,12 +237,18 @@ pub fn round_trip<T: DeserializeOwned + Serialize>(json: &Value) -> Result<Value
 /// fails the suite.
 macro_rules! dispatch {
     (direct: [$($direct:ident),* $(,)?], via: [$($variant:ident => $parent:ident),* $(,)?] $(,)?) => {
-        pub fn round_trip_by_name(name: &str, json: &Value) -> Result<Value, String> {
+        /// [`decode`], as the Rust type that carries the spec type `name`.
+        pub fn decode_by_name(name: &str, json: &Value) -> Result<Decoded, String> {
             match name {
-                $(stringify!($direct) => round_trip::<$direct>(json),)*
-                $(stringify!($variant) => round_trip::<$parent>(json),)*
+                $(stringify!($direct) => decode::<$direct>(json),)*
+                $(stringify!($variant) => decode::<$parent>(json),)*
                 _ => Err(format!("`{name}` has no entry in the dispatch table")),
             }
+        }
+
+        /// [`round_trip`], as the Rust type that carries the spec type `name`.
+        pub fn round_trip_by_name(name: &str, json: &Value) -> Result<Value, String> {
+            understood(decode_by_name(name, json)?)
         }
 
         /// Every name the table can handle.

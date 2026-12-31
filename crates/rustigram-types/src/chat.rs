@@ -12,7 +12,10 @@ use crate::user::User;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 /// Type of a Telegram chat.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ChatType {
     /// One-on-one conversation.
     ///
@@ -27,6 +30,10 @@ pub enum ChatType {
     Supergroup,
     /// Broadcast channel.
     Channel,
+    /// A type this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

@@ -5,6 +5,7 @@ use crate::file::{
     Animation, Audio, InputMediaAnimation, InputMediaAudio, InputMediaPhoto, InputMediaVideo,
     InputMediaVoiceNote, PhotoSize, Video, Voice,
 };
+use crate::unknown::{deserialize_by_type, UnknownKind};
 use crate::user::User;
 
 // ─── RichText ─────────────────────────────────────────────────────────────────
@@ -37,12 +38,13 @@ pub enum RichText {
 
 /// A single formatted rich-text node, dispatched on its `type` discriminant.
 ///
-/// An unrecognised `type` is a deserialization error rather than a silent
-/// fallback. That is deliberate — silently mistyping formatted text is the bug
-/// this enum exists to fix — but it does mean a rich-text kind introduced by a
-/// future Bot API version will fail to parse until it is added here.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Telegram keeps adding to this list, so a `match` needs a `_` arm. An
+/// unrecognised `type` is kept as [`Unknown`](RichTextNode::Unknown) rather than
+/// mistyped as something else, which is the bug this enum exists to fix. A known
+/// `type` that cannot be decoded is an error.
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum RichTextNode {
     /// Bold formatting.
     Bold(RichTextBold),
@@ -117,7 +119,38 @@ pub enum RichTextNode {
     Reference(RichTextReference),
     /// A link to a reference.
     ReferenceLink(RichTextReferenceLink),
+    /// A node of a kind this version of rustigram does not know.
+    #[serde(untagged)]
+    Unknown(UnknownKind),
 }
+
+deserialize_by_type!(RichTextNode {
+    "bold" => Bold,
+    "italic" => Italic,
+    "underline" => Underline,
+    "strikethrough" => Strikethrough,
+    "spoiler" => Spoiler,
+    "date_time" => DateTime,
+    "text_mention" => TextMention,
+    "subscript" => Subscript,
+    "superscript" => Superscript,
+    "marked" => Marked,
+    "code" => Code,
+    "custom_emoji" => CustomEmoji,
+    "mathematical_expression" => MathematicalExpression,
+    "url" => Url,
+    "email_address" => EmailAddress,
+    "phone_number" => PhoneNumber,
+    "bank_card_number" => BankCardNumber,
+    "mention" => Mention,
+    "hashtag" => Hashtag,
+    "cashtag" => Cashtag,
+    "bot_command" => BotCommand,
+    "anchor" => Anchor,
+    "anchor_link" => AnchorLink,
+    "reference" => Reference,
+    "reference_link" => ReferenceLink,
+});
 
 /// Bold text (`**text**` / `<b>text</b>`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -386,8 +419,11 @@ pub struct RichBlockListItem {
 /// A block-level element in a rich message.
 ///
 /// This is the top-level building block for `RichMessage::blocks`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// Telegram keeps adding to this list, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum RichBlock {
     /// A text paragraph (`<p>`).
     Paragraph(RichBlockParagraph),
@@ -434,7 +470,34 @@ pub enum RichBlock {
     ///
     /// Only valid in [`sendRichMessageDraft`](https://core.telegram.org/bots/api#sendrichmessagedraft) calls.
     Thinking(RichBlockThinking),
+    /// A block of a kind this version of rustigram does not know.
+    #[serde(untagged)]
+    Unknown(UnknownKind),
 }
+
+deserialize_by_type!(RichBlock {
+    "paragraph" => Paragraph,
+    "heading" => SectionHeading,
+    "pre" => Pre,
+    "footer" => Footer,
+    "divider" => Divider,
+    "mathematical_expression" => MathematicalExpression,
+    "anchor" => Anchor,
+    "list" => List,
+    "blockquote" => Blockquote,
+    "pullquote" => Pullquote,
+    "collage" => Collage,
+    "slideshow" => Slideshow,
+    "table" => Table,
+    "details" => Details,
+    "map" => Map,
+    "animation" => Animation,
+    "audio" => Audio,
+    "photo" => Photo,
+    "video" => Video,
+    "voice_note" => VoiceNote,
+    "thinking" => Thinking,
+});
 
 /// A text paragraph (`<p>`).
 #[derive(Debug, Clone, Serialize, Deserialize)]

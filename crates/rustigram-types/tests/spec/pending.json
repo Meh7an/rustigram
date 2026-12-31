@@ -1,11 +1,4 @@
 {
-  "M1.1": {
-    "about": "New entity kinds, and a place for unknown ones",
-    "values": [
-      "MessageEntity.type=bank_card_number",
-      "MessageEntity.type=ton_address"
-    ]
-  },
   "M2.1": {
     "about": "BotFullInfo, AreaPosition and the map block",
     "types": ["BotFullInfo"],

@@ -11,7 +11,7 @@
 //! 2. **No untyped escape hatches.** A field or parameter typed
 //!    `serde_json::Value` has the right name and passes every conformance check
 //!    while giving the caller nothing. Eighteen of these were found and typed;
-//!    the two that remain are deliberate and listed below with reasons.
+//!    the ones that remain are deliberate and listed below with reasons.
 //!
 //! Unlike the other conformance tests, these read the source tree — the
 //! properties are about the code's shape, not its runtime behaviour, and there
@@ -124,6 +124,13 @@ const UNTYPED_ALLOWLIST: &[(&str, &str, &str)] = &[
         "methods/sending.rs",
         ") -> serde_json::Value {",
         "The return of that same private helper.",
+    ),
+    (
+        "src/unknown.rs",
+        "use serde_json::Value;",
+        "`UnknownKind` keeps an object of a kind the crate does not know, so that \
+         it can be sent back unchanged. The field is private; callers see only \
+         the name of the kind.",
     ),
     (
         "update_listener/polling.rs",

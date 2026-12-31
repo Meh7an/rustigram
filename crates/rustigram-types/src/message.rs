@@ -28,6 +28,7 @@ use crate::suggested_post::{
     SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo,
     SuggestedPostPaid, SuggestedPostRefunded,
 };
+use crate::unknown::{deserialize_by_type, UnknownKind};
 use crate::update::ChatBoostAdded;
 use crate::user::User;
 use crate::video_chat::{
@@ -533,8 +534,11 @@ impl Message {
 }
 
 /// Type of a message entity.
+///
+/// Telegram keeps adding to this list, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum MessageEntityKind {
     /// @username mention.
     Mention,
@@ -550,6 +554,10 @@ pub enum MessageEntityKind {
     Email,
     /// Phone number.
     PhoneNumber,
+    /// Bank card number.
+    BankCardNumber,
+    /// Address in the TON blockchain.
+    TonAddress,
     /// **Bold** text.
     Bold,
     /// _Italic_ text.
@@ -576,6 +584,10 @@ pub enum MessageEntityKind {
     CustomEmoji,
     /// Date/time entity.
     DateTime,
+    /// A kind this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 /// One special entity in a message text.
@@ -609,8 +621,11 @@ pub struct MessageEntity {
 }
 
 /// Origin of a forwarded message.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum MessageOrigin {
     /// Forwarded from a user with a visible profile.
     User {
@@ -648,7 +663,22 @@ pub enum MessageOrigin {
         #[serde(skip_serializing_if = "Option::is_none")]
         author_signature: Option<String>,
     },
+    /// An origin this version of rustigram does not know.
+    #[serde(untagged)]
+    Unknown(UnknownKind),
 }
+
+deserialize_by_type!(MessageOrigin {
+    "user" => User { date: i64, sender_user: User },
+    "hidden_user" => HiddenUser { date: i64, sender_user_name: String },
+    "chat" => Chat { date: i64, sender_chat: Chat, author_signature: Option<String> },
+    "channel" => Channel {
+        date: i64,
+        chat: Chat,
+        message_id: i64,
+        author_signature: Option<String>,
+    },
+});
 
 /// Parameters for replying to a message.
 #[derive(Debug, Clone, Serialize, Deserialize)]

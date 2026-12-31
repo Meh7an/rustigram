@@ -212,13 +212,20 @@ impl InputPollOption {
 }
 
 /// The type of a poll.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum PollType {
     /// A regular poll where users can vote freely.
     Regular,
     /// A quiz with one or more correct answers.
     Quiz,
+    /// A type this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 /// An answer submitted by a user in a non-anonymous poll.

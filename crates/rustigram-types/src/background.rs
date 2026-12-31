@@ -1,10 +1,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::file::Document;
+use crate::unknown::{deserialize_by_type, UnknownKind};
 
 /// How a chat background is filled with colour.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum BackgroundFill {
     /// A single colour.
     Solid(BackgroundFillSolid),
@@ -12,7 +16,16 @@ pub enum BackgroundFill {
     Gradient(BackgroundFillGradient),
     /// A freeform gradient rotating between three or four colours.
     FreeformGradient(BackgroundFillFreeformGradient),
+    /// A fill this version of rustigram does not know.
+    #[serde(untagged)]
+    Unknown(UnknownKind),
 }
+
+deserialize_by_type!(BackgroundFill {
+    "solid" => Solid,
+    "gradient" => Gradient,
+    "freeform_gradient" => FreeformGradient,
+});
 
 /// A background filled with a single colour.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -43,8 +56,11 @@ pub struct BackgroundFillFreeformGradient {
 }
 
 /// The type of a chat background.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum BackgroundType {
     /// Automatically filled based on colours.
     Fill(BackgroundTypeFill),
@@ -54,7 +70,17 @@ pub enum BackgroundType {
     Pattern(BackgroundTypePattern),
     /// One of the default chat themes.
     ChatTheme(BackgroundTypeChatTheme),
+    /// A background this version of rustigram does not know.
+    #[serde(untagged)]
+    Unknown(UnknownKind),
 }
+
+deserialize_by_type!(BackgroundType {
+    "fill" => Fill,
+    "wallpaper" => Wallpaper,
+    "pattern" => Pattern,
+    "chat_theme" => ChatTheme,
+});
 
 /// A background automatically filled based on colours.
 #[derive(Debug, Clone, Serialize, Deserialize)]

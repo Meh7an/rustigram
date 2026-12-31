@@ -134,8 +134,11 @@ impl InlineKeyboardButton {
 }
 
 /// The visual style applied to an inline or reply keyboard button.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ButtonStyle {
     /// Red destructive button style.
     Danger,
@@ -143,6 +146,10 @@ pub enum ButtonStyle {
     Success,
     /// Default blue button style.
     Primary,
+    /// A style this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 /// Parameters for a Login URL button.

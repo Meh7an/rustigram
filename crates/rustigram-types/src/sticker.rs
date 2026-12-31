@@ -48,6 +48,9 @@ pub struct Sticker {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// The type of sticker.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[non_exhaustive]
 pub enum StickerType {
     /// A regular image sticker.
     Regular,
@@ -55,6 +58,10 @@ pub enum StickerType {
     Mask,
     /// A custom emoji sticker.
     CustomEmoji,
+    /// A type this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +80,9 @@ pub struct MaskPosition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// The specific point on a face where the mask is placed.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[non_exhaustive]
 pub enum MaskPoint {
     /// Placed on the forehead.
     Forehead,
@@ -82,6 +92,10 @@ pub enum MaskPoint {
     Mouth,
     /// Placed on the chin.
     Chin,
+    /// A point this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

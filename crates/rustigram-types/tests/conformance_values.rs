@@ -9,6 +9,10 @@
 //! `bank_card_number` and `ton_address`, `MessageEntityKind` rejected both, and
 //! an ordinary message containing a card number could not be decoded.
 //!
+//! The enums found inside a message now keep a value they do not know, so the
+//! next one costs nothing. It still has to be noticed here, so a documented
+//! value that lands in such a fallback counts as not accepted.
+//!
 //! The same goes for a field documented as `A or B or C`, where the generator
 //! only ever builds the first alternative.
 
@@ -131,11 +135,20 @@ fn accepts(spec: &Spec, type_name: &str, field: &str, value: &Value) -> Result<(
 /// The check notices a value the crate does not know.
 ///
 /// Without this, a generator that dropped the field or a type that ignored it
-/// would make every value look accepted. The field is one that only bots send,
-/// so it has no reason to ever accept a value it does not know.
+/// would make every value look accepted. The first field is one that only bots
+/// send, so it has no reason to ever accept a value it does not know. The second
+/// keeps such a value as unknown, which must not pass for supporting it.
 #[test]
 fn an_undocumented_value_is_noticed() {
     let spec = common::load();
-    assert!(accepts(&spec, "InputSticker", "format", &json!("video")).is_ok());
-    assert!(accepts(&spec, "InputSticker", "format", &json!("hologram")).is_err());
+    for (type_name, field, documented) in [
+        ("InputSticker", "format", "video"),
+        ("MessageEntity", "type", "bold"),
+    ] {
+        assert!(accepts(&spec, type_name, field, &json!(documented)).is_ok());
+        assert!(
+            accepts(&spec, type_name, field, &json!("hologram")).is_err(),
+            "{type_name}.{field}: an invented value passed for a documented one"
+        );
+    }
 }

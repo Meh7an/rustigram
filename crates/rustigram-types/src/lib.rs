@@ -40,6 +40,7 @@
 //! | [`giveaway`] | [`giveaway::Giveaway`] and the three giveaway service messages |
 //! | [`reaction`] | Re-exports [`message::ReactionType`] |
 //! | [`webhook`] | [`webhook::WebhookInfo`] |
+//! | [`unknown`] | [`unknown::UnknownKind`], kept for kinds added by a newer Bot API |
 #![warn(missing_docs)]
 
 /// Chat background types.
@@ -92,6 +93,8 @@ pub mod sticker;
 pub mod story;
 /// Suggested post types and service messages.
 pub mod suggested_post;
+/// Objects of a kind this version of the crate does not know.
+pub mod unknown;
 /// Update and event types.
 pub mod update;
 /// User and bot command types.
@@ -220,6 +223,7 @@ pub use suggested_post::{
     SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo,
     SuggestedPostPaid, SuggestedPostParameters, SuggestedPostPrice, SuggestedPostRefunded,
 };
+pub use unknown::UnknownKind;
 pub use update::{
     BusinessBotRights, BusinessConnection, BusinessMessagesDeleted, CallbackQuery, ChatBoost,
     ChatBoostAdded, ChatBoostRemoved, ChatBoostSource, ChatBoostSourceGiftCode,
