@@ -684,7 +684,7 @@ impl_into_future!(
 #[derive(Serialize)]
 struct EditMessageChecklistParams {
     business_connection_id: String,
-    chat_id: i64,
+    chat_id: ChatId,
     message_id: i64,
     checklist: InputChecklist,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -704,7 +704,7 @@ impl EditMessageChecklist {
     pub(crate) fn new(
         client: BotClient,
         business_connection_id: impl Into<String>,
-        chat_id: i64,
+        chat_id: impl Into<ChatId>,
         message_id: i64,
         checklist: InputChecklist,
     ) -> Self {
@@ -712,7 +712,7 @@ impl EditMessageChecklist {
             client,
             params: EditMessageChecklistParams {
                 business_connection_id: business_connection_id.into(),
-                chat_id,
+                chat_id: chat_id.into(),
                 message_id,
                 checklist,
                 reply_markup: None,

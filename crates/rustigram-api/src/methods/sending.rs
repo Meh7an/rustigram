@@ -2752,7 +2752,7 @@ impl_into_future!(SendPaidMedia, Message, "sendPaidMedia");
 
 #[derive(Serialize)]
 struct SendGameParams {
-    chat_id: i64,
+    chat_id: ChatId,
     game_short_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
@@ -2774,19 +2774,22 @@ struct SendGameParams {
 
 /// Builder for the [`sendGame`](https://core.telegram.org/bots/api#sendgame) method.
 ///
-/// Note: `chat_id` is an integer — games can't be sent to channel direct messages
-/// chats or channel chats.
+/// Note: games can't be sent to channel direct messages chats or channel chats.
 pub struct SendGame {
     client: BotClient,
     params: SendGameParams,
 }
 
 impl SendGame {
-    pub(crate) fn new(client: BotClient, chat_id: i64, game_short_name: impl Into<String>) -> Self {
+    pub(crate) fn new(
+        client: BotClient,
+        chat_id: impl Into<ChatId>,
+        game_short_name: impl Into<String>,
+    ) -> Self {
         Self {
             client,
             params: SendGameParams {
-                chat_id,
+                chat_id: chat_id.into(),
                 game_short_name: game_short_name.into(),
                 business_connection_id: None,
                 message_thread_id: None,
@@ -2848,7 +2851,7 @@ impl_into_future!(SendGame, Message, "sendGame");
 #[derive(Serialize)]
 struct SendChecklistParams {
     business_connection_id: String,
-    chat_id: i64,
+    chat_id: ChatId,
     checklist: rustigram_types::checklist::InputChecklist,
     #[serde(skip_serializing_if = "Option::is_none")]
     disable_notification: Option<bool>,
@@ -2875,14 +2878,14 @@ impl SendChecklist {
     pub(crate) fn new(
         client: BotClient,
         business_connection_id: impl Into<String>,
-        chat_id: i64,
+        chat_id: impl Into<ChatId>,
         checklist: rustigram_types::checklist::InputChecklist,
     ) -> Self {
         Self {
             client,
             params: SendChecklistParams {
                 business_connection_id: business_connection_id.into(),
-                chat_id,
+                chat_id: chat_id.into(),
                 checklist,
                 disable_notification: None,
                 protect_content: None,

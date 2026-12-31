@@ -761,14 +761,18 @@ impl BotClient {
         SendPaidMedia::new(self.clone(), chat_id, star_count, media)
     }
     /// Calls `sendGame` — sends an HTML5 game.
-    pub fn send_game(&self, chat_id: i64, game_short_name: impl Into<String>) -> SendGame {
+    pub fn send_game(
+        &self,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
+        game_short_name: impl Into<String>,
+    ) -> SendGame {
         SendGame::new(self.clone(), chat_id, game_short_name)
     }
     /// Calls `sendChecklist` — sends a checklist on behalf of a business account.
     pub fn send_checklist(
         &self,
         business_connection_id: impl Into<String>,
-        chat_id: i64,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
         checklist: rustigram_types::checklist::InputChecklist,
     ) -> SendChecklist {
         SendChecklist::new(self.clone(), business_connection_id, chat_id, checklist)
@@ -1000,7 +1004,7 @@ impl BotClient {
     pub fn edit_message_checklist(
         &self,
         business_connection_id: impl Into<String>,
-        chat_id: i64,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
         message_id: i64,
         checklist: rustigram_types::checklist::InputChecklist,
     ) -> EditMessageChecklist {

@@ -328,3 +328,63 @@ fn every_declared_parameter_is_reachable() {
         unreachable.join("\n")
     );
 }
+
+/// `sendGame` -> `send_game`.
+fn snake_case(method: &str) -> String {
+    let mut out = String::new();
+    for c in method.chars() {
+        if c.is_ascii_uppercase() {
+            out.push('_');
+        }
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}
+
+/// A chat the spec documents as `Integer or String` can be given by username.
+///
+/// Taking an `i64` instead compiles, sends the right field and passes every
+/// other suite. It only fails the caller who has an `@username` and no id. Read
+/// from the client's signatures, because that is where the type gets narrowed.
+#[test]
+fn every_chat_the_spec_allows_by_username_accepts_one() {
+    let client = include_str!("../src/client.rs");
+    let spec: Spec = serde_json::from_value(snapshot::implemented()).expect("the snapshot parses");
+    let mut numeric = Vec::new();
+    let mut checked = 0;
+
+    for (method, params) in &spec.methods {
+        let Some(signature) = client
+            .split(&format!("pub fn {}(", snake_case(method)))
+            .nth(1)
+            .and_then(|rest| rest.split('{').next())
+        else {
+            continue;
+        };
+        for (name, _) in params
+            .iter()
+            .filter(|(_, param)| param[0] == "Integer or String")
+        {
+            for rest in occurrences(signature, &format!("{name}: ")) {
+                checked += 1;
+                let ty = rest.split([',', ')']).next().unwrap_or_default();
+                if !ty.contains("ChatId") {
+                    numeric.push(format!("  {method}.{name} takes `{ty}`"));
+                }
+            }
+        }
+    }
+
+    assert!(
+        checked > 80,
+        "only {checked} chat parameters were found in the client's signatures; \
+         the scan is not seeing them"
+    );
+    assert!(
+        numeric.is_empty(),
+        "{} chat(s) can be a username in the spec and not here. Take \
+         `impl Into<ChatId>`:\n{}",
+        numeric.len(),
+        numeric.join("\n")
+    );
+}
