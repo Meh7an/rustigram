@@ -1,9 +1,9 @@
 use rustigram_api::methods::updates::GetUpdatesParams;
 use rustigram_api::{BotClient, Error};
 use rustigram_types::update::Update;
-use serde_json::Value;
-use tracing::{debug, error};
+use tracing::debug;
 
+use super::raw::{decode_or_skip, update_id, RawUpdate};
 use crate::error::{BotError, BotResult};
 
 /// Long-polling update source.
@@ -65,7 +65,7 @@ impl LongPoller {
             allowed_updates: self.allowed_updates.clone(),
         };
 
-        let raw: Vec<Value> = self
+        let raw: Vec<RawUpdate> = self
             .client
             .post_json("getUpdates", &params)
             .await
@@ -95,28 +95,5 @@ impl LongPoller {
         );
 
         Ok(updates)
-    }
-}
-
-/// Reads `update_id` from an update that has not been decoded yet.
-fn update_id(raw: &Value) -> Option<i64> {
-    raw.get("update_id").and_then(Value::as_i64)
-}
-
-/// Decodes one update, or logs why it was skipped and returns `None`.
-///
-/// Only the decode error is logged, not the payload, which can hold a user's
-/// message.
-fn decode_or_skip(raw: Value) -> Option<Update> {
-    let id = update_id(&raw);
-    match serde_json::from_value(raw) {
-        Ok(update) => Some(update),
-        Err(e) => {
-            match id {
-                Some(id) => error!("Skipped update {}, which could not be decoded: {}", id, e),
-                None => error!("Skipped an update without a readable update_id: {}", e),
-            }
-            None
-        }
     }
 }

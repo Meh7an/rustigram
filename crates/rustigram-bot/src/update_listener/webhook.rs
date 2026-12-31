@@ -1,13 +1,14 @@
 use std::fmt;
 use std::net::SocketAddr;
 
-use axum::extract::{Json, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::{FromRequestParts, Json, State};
+use axum::http::request::Parts;
+use axum::http::StatusCode;
 use axum::routing::post;
 use axum::Router;
-use rustigram_types::update::Update;
 use tracing::{debug, warn};
 
+use super::raw::{decode_or_skip, update_id, RawUpdate};
 use crate::dispatcher::Dispatcher;
 use crate::error::{BotError, BotResult};
 
@@ -118,6 +119,11 @@ impl WebhookServer {
     /// Starts the HTTP server and processes incoming updates until the process
     /// is shut down.
     ///
+    /// An update this version cannot decode — typically one using something
+    /// from a newer Bot API — is logged as an error and answered with 200, so
+    /// Telegram does not send it again. No handler sees it. A request that is
+    /// not JSON or has no readable `update_id` is rejected.
+    ///
     /// # Errors
     /// Returns an error if the TCP listener cannot be bound.
     pub async fn serve(self) -> BotResult<()> {
@@ -156,27 +162,54 @@ fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Extracted only from a request that carries the configured secret token, or
+/// from any request when none is configured.
+///
+/// An extractor rather than a check in the handler, because axum runs extractors
+/// in order. A request that fails here is answered before its body is read, so
+/// nothing in the body can change the answer or what is logged.
+struct SecretVerified;
+
+impl FromRequestParts<AppState> for SecretVerified {
+    type Rejection = StatusCode;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        if let Some(expected) = &state.secret_token {
+            let received = parts
+                .headers
+                .get("X-Telegram-Bot-Api-Secret-Token")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+
+            if received != expected {
+                warn!("Webhook: invalid or missing secret token");
+                return Err(StatusCode::UNAUTHORIZED);
+            }
+        }
+        Ok(Self)
+    }
+}
+
 /// Axum handler that receives a webhook POST from Telegram.
 async fn webhook_handler(
+    _: SecretVerified,
     State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(update): Json<Update>,
+    Json(raw): Json<RawUpdate>,
 ) -> StatusCode {
-    // Validate secret token if configured.
-    if let Some(expected) = &state.secret_token {
-        let received = headers
-            .get("X-Telegram-Bot-Api-Secret-Token")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("");
-
-        if received != expected {
-            warn!("Webhook: invalid or missing secret token");
-            return StatusCode::UNAUTHORIZED;
-        }
+    if update_id(&raw).is_none() {
+        warn!("Webhook: rejected a body without a readable update_id");
+        return StatusCode::UNPROCESSABLE_ENTITY;
     }
 
-    debug!("Webhook received update {}", update.update_id);
-    state.dispatcher.dispatch(update).await;
+    // A skipped update is answered with 200 too. Telegram sends anything else
+    // again, and it would fail to decode every time.
+    if let Some(update) = decode_or_skip(raw) {
+        debug!("Webhook received update {}", update.update_id);
+        state.dispatcher.dispatch(update).await;
+    }
     StatusCode::OK
 }
 
@@ -186,6 +219,10 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request;
     use rustigram_api::BotClient;
+    use std::cell::RefCell;
+    use std::future::Future;
+    use std::io;
+    use std::sync::Once;
     use tower::ServiceExt;
 
     const SECRET: &str = "s3cret";
@@ -416,5 +453,199 @@ mod tests {
             rx.try_recv().is_err(),
             "an unauthorised request still drove the dispatcher"
         );
+    }
+
+    // ─── Updates that cannot be decoded ──────────────────────────────────────
+
+    /// An update no version of this crate can decode, but whose id is readable.
+    ///
+    /// A required field has the wrong type. An unknown kind would not do: the
+    /// crate keeps those, and the update would be delivered.
+    const AN_UNDECODABLE_UPDATE: &str = r#"{"update_id":11,"message":{
+        "message_id":1,"date":"not a timestamp",
+        "chat":{"id":42,"type":"private"},
+        "from":{"id":7,"is_bot":false,"first_name":"T"},
+        "text":"hi"}}"#;
+
+    /// JSON that is not an update, because no id can be read from it.
+    const BODIES_WITHOUT_AN_ID: [&str; 4] = [
+        r#"{"message":{"message_id":1}}"#,
+        r#"{"update_id":"11"}"#,
+        r#"{"update_id":null}"#,
+        "[]",
+    ];
+
+    const BROKEN_JSON: &str = r#"{"update_id":11,"#;
+
+    thread_local! {
+        static LOG: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Writes to the log buffer of the current thread.
+    struct ThreadLog;
+
+    impl io::Write for ThreadLog {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            LOG.with_borrow_mut(|log| log.write(buf))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Runs `work` and returns its output with everything it logged.
+    ///
+    /// One subscriber serves the whole process, and each test reads its own
+    /// thread's buffer. A subscriber per test would be flaky: tracing caches
+    /// whether a call site is enabled, so a test without a subscriber could
+    /// reach one first and turn it off for the others.
+    async fn logged<T>(work: impl Future<Output = T>) -> (T, String) {
+        static SUBSCRIBER: Once = Once::new();
+        SUBSCRIBER.call_once(|| {
+            tracing_subscriber::fmt()
+                .with_writer(|| ThreadLog)
+                .with_ansi(false)
+                .init();
+        });
+
+        LOG.take();
+        let output = work.await;
+        let log = String::from_utf8(LOG.take()).expect("the log is UTF-8");
+        (output, log)
+    }
+
+    /// An app with one message handler, and the channel it reports through.
+    fn reporting_app(
+        secret: Option<&str>,
+    ) -> (Router, tokio::sync::mpsc::UnboundedReceiver<&'static str>) {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let client = BotClient::from_token("123456:test-token-for-unit-tests").unwrap();
+        let app = router(AppState {
+            dispatcher: reporting_dispatcher(client, tx),
+            secret_token: secret.map(str::to_owned),
+        });
+        (app, rx)
+    }
+
+    /// Posts `body` as JSON and returns the status and what was logged.
+    async fn post_json(app: &Router, secret: Option<&str>, body: &str) -> (StatusCode, String) {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/")
+            .header("content-type", "application/json");
+        if let Some(token) = secret {
+            request = request.header("X-Telegram-Bot-Api-Secret-Token", token);
+        }
+        let request = request.body(Body::from(body.to_owned())).unwrap();
+        let (response, log) = logged(app.clone().oneshot(request)).await;
+        (response.unwrap().status(), log)
+    }
+
+    /// An undecodable update is acknowledged and logged by its id.
+    ///
+    /// Any status but 200 makes Telegram send the update again. The log line is
+    /// then the only sign that something was lost, and it must not quote what a
+    /// user wrote.
+    #[tokio::test]
+    async fn an_undecodable_update_is_acknowledged_and_logged() {
+        let (app, _rx) = reporting_app(Some(SECRET));
+
+        let (status, log) = post_json(&app, Some(SECRET), AN_UNDECODABLE_UPDATE).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            log.contains("ERROR") && log.contains("Skipped update 11,"),
+            "the skip should be logged as an error with the update_id, got: {log:?}"
+        );
+        assert!(
+            !log.contains("not a timestamp"),
+            "the rejected value must stay out of the log, got: {log:?}"
+        );
+    }
+
+    /// An undecodable update costs only itself.
+    ///
+    /// Both are messages, so exactly one report means the first reached no
+    /// handler and the second did.
+    #[tokio::test]
+    async fn the_update_after_an_undecodable_one_is_delivered() {
+        let (app, mut rx) = reporting_app(None);
+
+        post_json(&app, None, AN_UNDECODABLE_UPDATE).await;
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(
+            rx.try_recv().is_err(),
+            "the undecodable update reached a handler"
+        );
+
+        let (status, _) = post_json(&app, None, A_MESSAGE_UPDATE).await;
+        assert_eq!(status, StatusCode::OK);
+        let arrived = tokio::time::timeout(std::time::Duration::from_secs(5), rx.recv())
+            .await
+            .expect("a handler should have run within five seconds");
+        assert_eq!(arrived, Some("dispatched"));
+    }
+
+    /// A body with no readable `update_id` is rejected and says so in the log.
+    ///
+    /// Nothing shows that it is an update at all, so it must not be
+    /// acknowledged the way an undecodable update is.
+    #[tokio::test]
+    async fn a_body_without_a_readable_update_id_is_rejected_and_logged() {
+        let (app, _rx) = reporting_app(None);
+
+        for body in BODIES_WITHOUT_AN_ID {
+            let (status, log) = post_json(&app, None, body).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "for {body}");
+            assert_eq!(
+                log.matches("rejected a body without a readable update_id")
+                    .count(),
+                1,
+                "expected one warning for {body}, got: {log:?}"
+            );
+            assert!(
+                !log.contains("Skipped"),
+                "{body} was rejected, not skipped, but the log says: {log:?}"
+            );
+        }
+    }
+
+    /// Broken JSON is rejected, even though a readable id comes first in it.
+    #[tokio::test]
+    async fn broken_json_is_rejected() {
+        let (app, _rx) = reporting_app(None);
+        let (status, log) = post_json(&app, None, BROKEN_JSON).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(log, "", "nothing was skipped");
+    }
+
+    /// A wrong secret is answered with 401 whatever the body holds.
+    ///
+    /// The body must not decide the answer, and a caller without the secret must
+    /// not be able to fill the log with skipped updates.
+    #[tokio::test]
+    async fn a_wrong_secret_is_rejected_before_the_body_is_considered() {
+        let (app, _rx) = reporting_app(Some(SECRET));
+        let bodies = [AN_UNDECODABLE_UPDATE, BROKEN_JSON, A_MESSAGE_UPDATE]
+            .into_iter()
+            .chain(BODIES_WITHOUT_AN_ID);
+
+        for body in bodies {
+            for secret in [Some("wrong"), None] {
+                let (status, log) = post_json(&app, secret, body).await;
+                assert_eq!(
+                    status,
+                    StatusCode::UNAUTHORIZED,
+                    "for the secret {secret:?} and the body {body}"
+                );
+                assert_eq!(
+                    log.lines().count(),
+                    1,
+                    "only the failed check should be logged for {body}, got: {log:?}"
+                );
+                assert!(log.contains("invalid or missing secret token"));
+            }
+        }
     }
 }

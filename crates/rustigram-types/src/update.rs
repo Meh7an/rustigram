@@ -22,8 +22,8 @@ pub struct Update {
 /// The specific kind of an incoming update.
 ///
 /// Telegram keeps adding to this list, so a `match` needs a `_` arm. There is no
-/// variant for an unknown kind: such an update cannot be decoded, and long
-/// polling skips it as a whole.
+/// variant for an unknown kind: such an update cannot be decoded, and both long
+/// polling and the webhook server skip it as a whole.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]

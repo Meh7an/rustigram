@@ -133,10 +133,11 @@ const UNTYPED_ALLOWLIST: &[(&str, &str, &str)] = &[
          the name of the kind.",
     ),
     (
-        "update_listener/polling.rs",
+        "update_listener/raw.rs",
         "use serde_json::Value;",
-        "Holds each polled update until it is decoded, so one that fails can be \
-         skipped by its id. Private to the poller; callers only see `Update`.",
+        "Holds each received update until it is decoded, so one that fails can be \
+         skipped by its id. Private to polling and the webhook server; callers \
+         only see `Update`.",
     ),
 ];
 
