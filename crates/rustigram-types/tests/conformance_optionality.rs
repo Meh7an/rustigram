@@ -25,8 +25,9 @@ mod common;
 
 use common::payload::{payload, round_trip_by_name, Fill, DISPATCHED, EXCLUDED};
 use common::rust_source::parse_items;
+use common::Spec;
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Every spec type decodes a payload carrying all of its optional fields.
 ///
@@ -104,9 +105,48 @@ fn the_maximal_payloads_carry_far_more_than_the_required_ones() {
 /// exactly the same passing test.
 #[test]
 fn no_spec_optional_field_is_required_in_rust() {
-    let spec = common::load();
+    let brittle = brittle_fields(&common::load());
+
+    assert!(
+        brittle.is_empty(),
+        "{} spec-optional field(s) cannot be absent from the wire. Any server \
+         that omits one fails to decode the whole object — make it an `Option` \
+         or give it `#[serde(default)]`:\n{}",
+        brittle.len(),
+        brittle
+            .iter()
+            .map(|(field, ty)| format!(
+                "  {field}: spec says optional, Rust has `{ty}` with no #[serde(default)]"
+            ))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+/// A field pending as now optional must leave the pending list once it is.
+#[test]
+fn every_pending_optional_field_is_still_required() {
+    let brittle = brittle_fields(&common::load_full());
+    let pending = common::snapshot::pending();
+
+    let implemented: Vec<&String> = pending
+        .now_optional
+        .iter()
+        .filter(|field| !brittle.contains_key(*field))
+        .collect();
+    assert!(
+        implemented.is_empty(),
+        "{} field(s) pending as now optional can already be absent. Remove them \
+         from tests/spec/pending.json: {implemented:?}",
+        implemented.len()
+    );
+}
+
+/// Each `Type.field` that the spec lets be absent and Rust does not, with the
+/// Rust type it has.
+fn brittle_fields(spec: &Spec) -> BTreeMap<String, String> {
     let items = parse_items();
-    let mut brittle = Vec::new();
+    let mut brittle = BTreeMap::new();
 
     for (name, fields) in &spec.types {
         let Some(item) = items.get(name) else {
@@ -129,23 +169,11 @@ fn no_spec_optional_field_is_required_in_rust() {
                 || field.has_default
                 || field.flattened;
             if !optional_in_rust {
-                brittle.push(format!(
-                    "  {name}.{field_name}: spec says optional, Rust has `{}` \
-                     with no #[serde(default)]",
-                    field.ty
-                ));
+                brittle.insert(format!("{name}.{field_name}"), field.ty.clone());
             }
         }
     }
-
-    assert!(
-        brittle.is_empty(),
-        "{} spec-optional field(s) cannot be absent from the wire. Any server \
-         that omits one fails to decode the whole object — make it an `Option` \
-         or give it `#[serde(default)]`:\n{}",
-        brittle.len(),
-        brittle.join("\n")
-    );
+    brittle
 }
 
 /// The scan above must actually be looking at the types it claims to.

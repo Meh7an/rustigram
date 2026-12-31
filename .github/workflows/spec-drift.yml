@@ -3,7 +3,7 @@ name: Spec Drift
 # Every conformance test in this repository compares the crate against a
 # committed snapshot of the Bot API. That makes the suite deterministic and
 # offline — and it means the snapshot's correctness is the one thing nothing
-# else can check. If Telegram ships a new version, all 264 tests keep passing
+# else can check. If Telegram ships a new version, every test keeps passing
 # while agreeing with a spec that is out of date.
 #
 # This is the only job that looks at the live docs. It is deliberately separate
@@ -26,7 +26,7 @@ jobs:
             - name: Compare the live docs against the committed snapshot
               run: |
                   set -euo pipefail
-                  snapshot=crates/rustigram-types/tests/spec/bot-api-10.2.json
+                  snapshot=crates/rustigram-types/tests/spec/bot-api-10.5.json
 
                   expected_version=$(python3 -c "
                   import json; print(json.load(open('$snapshot'))['bot_api_version'])")
@@ -35,7 +35,7 @@ jobs:
                       https://core.telegram.org/bots/api -o live.html
 
                   # The page states its own version in a heading like
-                  # 'Bot API 10.2'. Anything else means Telegram shipped.
+                  # 'Bot API 10.5'. Anything else means Telegram shipped.
                   live_version=$(grep -oE 'Bot API [0-9]+\.[0-9]+' live.html \
                       | head -1 | sed 's/Bot API //')
 
@@ -43,7 +43,7 @@ jobs:
                   # moves when entities are added or removed, which Telegram
                   # sometimes does without bumping the version.
                   live_entities=$(grep -c '<h4>' live.html)
-                  expected_entities=588
+                  expected_entities=636
 
                   echo "version:  snapshot $expected_version, live $live_version"
                   echo "entities: expected $expected_entities, live $live_entities"

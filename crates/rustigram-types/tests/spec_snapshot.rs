@@ -7,23 +7,23 @@
 
 mod common;
 
-/// The snapshot parses and contains what the Bot API 10.2 mirror reported.
+/// The snapshot parses and contains what the Bot API 10.5 mirror reported.
 ///
 /// The exact counts are asserted rather than a lower bound: a regenerated
 /// snapshot that loses entries should fail here loudly, not shrink quietly.
 #[test]
 fn snapshot_loads_with_the_expected_shape() {
-    let spec = common::load();
+    let spec = common::load_full();
 
     assert_eq!(
         spec.snapshot_version, "1",
         "snapshot schema version changed"
     );
-    assert_eq!(spec.bot_api_version, "10.2");
-    assert_eq!(spec.types.len(), 388, "spec type count");
-    assert_eq!(spec.methods.len(), 185, "spec method count");
-    assert_eq!(spec.discriminants.len(), 168, "discriminant count");
-    assert_eq!(spec.unions.len(), 26, "union count");
+    assert_eq!(spec.bot_api_version, "10.5");
+    assert_eq!(spec.types.len(), 426, "spec type count");
+    assert_eq!(spec.methods.len(), 194, "spec method count");
+    assert_eq!(spec.discriminants.len(), 183, "discriminant count");
+    assert_eq!(spec.unions.len(), 29, "union count");
 }
 
 /// Spot-checks that the snapshot carries real detail, not just names.
@@ -32,7 +32,7 @@ fn snapshot_loads_with_the_expected_shape() {
 /// satisfy the counts above while making every field-level test vacuous.
 #[test]
 fn snapshot_carries_field_level_detail() {
-    let spec = common::load();
+    let spec = common::load_full();
 
     let message = spec.types.get("Message").expect("Message in spec");
     assert!(
@@ -47,7 +47,7 @@ fn snapshot_carries_field_level_detail() {
         .methods
         .get("sendMessage")
         .expect("sendMessage in spec");
-    assert!(!send_message["chat_id"].optional());
+    assert!(!send_message["text"].optional());
     assert!(send_message["parse_mode"].optional());
 
     // Discriminants are what the tagged-enum conformance tests rely on.
@@ -63,15 +63,16 @@ fn snapshot_carries_field_level_detail() {
     assert_eq!(invited.base_type(), "User");
 }
 
-/// The snapshot must describe the same Bot API version the crate advertises.
+/// The crate advertises the snapshot's Bot API version, once nothing is pending.
 ///
 /// This is the staleness guard. Without it, a Bot API bump would leave the
 /// conformance suite silently validating against the previous version — passing
 /// for the wrong reason, which is the failure mode this suite exists to
-/// prevent.
+/// prevent. It works the other way round too: while gaps are pending, claiming
+/// the snapshot's version would promise users something the crate cannot do.
 #[test]
 fn snapshot_version_matches_what_the_crate_claims() {
-    let spec = common::load();
+    let spec = common::load_full();
     let readme = include_str!("../../../README.md");
 
     // The README writes it as "10.2 (July 2026)"; only the version compares.
@@ -81,6 +82,14 @@ fn snapshot_version_matches_what_the_crate_claims() {
         .and_then(|rest| rest.split_whitespace().next())
         .expect("README states a supported Bot API version");
 
+    if !common::snapshot::pending().is_empty() {
+        assert_ne!(
+            claimed, spec.bot_api_version,
+            "the README claims Bot API {claimed}, but pending.json still lists \
+             parts of it that the crate does not implement"
+        );
+        return;
+    }
     assert_eq!(
         claimed, spec.bot_api_version,
         "the README claims Bot API {claimed} but the spec snapshot is {}. \

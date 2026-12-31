@@ -29,11 +29,16 @@ tests:
 
 ```bash
 python3 ~/.claude/skills/telegram-docs-setup/scripts/make_spec_snapshot.py \
-    --tdocs tdocs --out crates/rustigram-types/tests/spec/bot-api-10.2.json
+    --tdocs tdocs --out crates/rustigram-types/tests/spec/bot-api-10.5.json
 ```
 
 The snapshot is committed on purpose. A spec change should arrive as a reviewable
 diff, never as a silent shift in what the tests believe.
+
+A new version usually lands before the crate supports all of it. The known gaps
+are listed in `crates/rustigram-types/tests/spec/pending.json`, and the suites
+check everything else. Implementing something on that list turns a test red until
+its entry is removed, so the list can only shrink.
 
 ## Found a bug? Write the test first, then watch it fail
 

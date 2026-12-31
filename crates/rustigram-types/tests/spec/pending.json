@@ -1,0 +1,201 @@
+{
+  "M1.1": {
+    "about": "New entity kinds, and a place for unknown ones",
+    "values": [
+      "MessageEntity.type=bank_card_number",
+      "MessageEntity.type=ton_address"
+    ]
+  },
+  "M2.1": {
+    "about": "BotFullInfo, AreaPosition and the map block",
+    "types": ["BotFullInfo"],
+    "renamed_types": { "AreaPosition": "StoryAreaPosition" },
+    "now_optional": [
+      "InputRichBlockMap.height",
+      "InputRichBlockMap.width",
+      "InputRichBlockMap.zoom"
+    ]
+  },
+  "M2.2": {
+    "about": "Keyboards, and types that are painful to build",
+    "types": ["DisabledButton"],
+    "fields": [
+      "InlineKeyboardButton.disabled",
+      "InlineKeyboardMarkup.force_reply",
+      "ReplyKeyboardMarkup.force_reply"
+    ],
+    "undefined_parameters": [
+      "sendChecklist.direct_messages_topic_id",
+      "sendChecklist.suggested_post_parameters",
+      "sendGame.direct_messages_topic_id",
+      "sendPoll.direct_messages_topic_id",
+      "sendPoll.suggested_post_parameters"
+    ]
+  },
+  "M3.1": {
+    "about": "Send ephemeral messages the new way",
+    "types": ["EphemeralMessageParameters"],
+    "parameters": [
+      "sendAnimation.ephemeral_message_parameters",
+      "sendAudio.ephemeral_message_parameters",
+      "sendContact.ephemeral_message_parameters",
+      "sendDocument.ephemeral_message_parameters",
+      "sendLivePhoto.ephemeral_message_parameters",
+      "sendLocation.ephemeral_message_parameters",
+      "sendMessage.ephemeral_message_parameters",
+      "sendPhoto.ephemeral_message_parameters",
+      "sendRichMessage.ephemeral_message_parameters",
+      "sendSticker.ephemeral_message_parameters",
+      "sendVenue.ephemeral_message_parameters",
+      "sendVideo.ephemeral_message_parameters",
+      "sendVideoNote.ephemeral_message_parameters",
+      "sendVoice.ephemeral_message_parameters"
+    ],
+    "undefined_parameters": [
+      "sendAnimation.callback_query_id",
+      "sendAnimation.receiver_user_id",
+      "sendAudio.callback_query_id",
+      "sendAudio.receiver_user_id",
+      "sendContact.callback_query_id",
+      "sendContact.receiver_user_id",
+      "sendDocument.callback_query_id",
+      "sendDocument.receiver_user_id",
+      "sendLivePhoto.callback_query_id",
+      "sendLivePhoto.receiver_user_id",
+      "sendLocation.callback_query_id",
+      "sendLocation.receiver_user_id",
+      "sendMessage.callback_query_id",
+      "sendMessage.receiver_user_id",
+      "sendPhoto.callback_query_id",
+      "sendPhoto.receiver_user_id",
+      "sendSticker.callback_query_id",
+      "sendSticker.receiver_user_id",
+      "sendVenue.callback_query_id",
+      "sendVenue.receiver_user_id",
+      "sendVideo.callback_query_id",
+      "sendVideo.receiver_user_id",
+      "sendVideoNote.callback_query_id",
+      "sendVideoNote.receiver_user_id",
+      "sendVoice.callback_query_id",
+      "sendVoice.receiver_user_id"
+    ]
+  },
+  "M3.2": {
+    "about": "Edit ephemeral messages, and reply from a handler",
+    "parameters": [
+      "editEphemeralMessageCaption.show_caption_above_media",
+      "editEphemeralMessageText.rich_message"
+    ]
+  },
+  "M3.3": {
+    "about": "Bot settings, drafts and the remaining methods",
+    "types": ["MessageGenerationStopped"],
+    "methods": [
+      "deleteBusinessAccountGift",
+      "getUniqueGift",
+      "setMySettings"
+    ],
+    "fields": [
+      "ChatAdministratorRights.can_send_welcome_messages",
+      "ChatMemberAdministrator.can_send_welcome_messages",
+      "Update.stopped_message_generation"
+    ],
+    "parameters": [
+      "promoteChatMember.can_send_welcome_messages",
+      "sendMessageDraft.can_stop",
+      "sendMessageDraft.keep_on_stop",
+      "sendRichMessageDraft.can_stop",
+      "sendRichMessageDraft.keep_on_stop",
+      "verifyChat.custom_description_entities",
+      "verifyChat.custom_description_parse_mode",
+      "verifyUser.custom_description_entities",
+      "verifyUser.custom_description_parse_mode"
+    ]
+  },
+  "M4.1": {
+    "about": "Rich messages",
+    "types": [
+      "InputRichBlockButtons",
+      "InputRichBlockDocument",
+      "InputRichBlockExpandableBlockQuotation",
+      "RichBlockButtons",
+      "RichBlockDocument",
+      "RichBlockExpandableBlockQuotation",
+      "RichMessageButton",
+      "RichTextButton",
+      "RichTextTonAddress"
+    ],
+    "fields": [
+      "InputRichBlockTable.is_compact",
+      "ReplyParameters.quote_rich_texts",
+      "RichBlockTable.is_compact",
+      "TextQuote.rich_texts"
+    ],
+    "values": ["InputRichMessageMedia.media=InputMediaDocument"]
+  },
+  "M4.2": {
+    "about": "Service messages, gifts, TON wallets and share themes",
+    "types": [
+      "ChatShareTheme",
+      "ChatShareThemeBackdrop",
+      "ChatShareThemeBackdrops",
+      "ChatShareThemeEmoji",
+      "ChatShareThemeUniqueGift",
+      "CommunityChatJoined",
+      "EmojiType",
+      "EmojiTypeCustomEmoji",
+      "EmojiTypeEmoji",
+      "PaidMessagesWaived",
+      "TonNft",
+      "TonNftAttribute",
+      "TonWalletCard",
+      "TonWalletCardSticker",
+      "TonWalletTransfer"
+    ],
+    "methods": ["getChatShareThemeBackdrops"],
+    "fields": [
+      "ChatFullInfo.share_theme",
+      "ChatFullInfo.ton_wallet_card",
+      "Message.community_chat_joined",
+      "Message.paid_messages_waived",
+      "Message.ton_wallet_transfer",
+      "UniqueGiftInfo.entities",
+      "UniqueGiftInfo.is_private",
+      "UniqueGiftInfo.text",
+      "WriteAccessAllowed.inviter"
+    ]
+  },
+  "M5.1": {
+    "about": "Receive widgets and their queries",
+    "types": [
+      "SharedWidgetQuery",
+      "Widget",
+      "WidgetQuery",
+      "WidgetQueryType",
+      "WidgetQueryTypeData",
+      "WidgetQueryTypeSentTransaction",
+      "WidgetQueryTypeSignData",
+      "WidgetQueryWallet"
+    ],
+    "fields": [
+      "ExternalReplyInfo.widget",
+      "Message.widget",
+      "Update.shared_widget_query",
+      "Update.widget_query"
+    ]
+  },
+  "M5.2": {
+    "about": "Send, edit and answer widgets",
+    "types": [
+      "InputSharedWidgetMessageContent",
+      "InputWidgetMessageContent"
+    ],
+    "methods": [
+      "answerWidgetQuery",
+      "editMessageWidgetData",
+      "editSharedWidgetData",
+      "sendSharedWidget",
+      "sendWidget"
+    ]
+  }
+}

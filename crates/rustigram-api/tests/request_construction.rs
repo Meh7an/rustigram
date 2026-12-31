@@ -33,7 +33,8 @@ use wiremock::Request;
 /// The snapshot lives with the type-conformance suite that generated it, and is
 /// read here by relative path rather than copied. One committed spec, one place
 /// to update when Telegram ships a version.
-const SNAPSHOT: &str = include_str!("../../rustigram-types/tests/spec/bot-api-10.2.json");
+#[path = "../../rustigram-types/tests/spec/mod.rs"]
+mod snapshot;
 
 #[derive(serde::Deserialize)]
 struct Spec {
@@ -53,7 +54,8 @@ impl SpecParam {
 }
 
 fn spec() -> Spec {
-    let spec: Spec = serde_json::from_str(SNAPSHOT).expect("the spec snapshot parses");
+    let spec: Spec =
+        serde_json::from_value(snapshot::implemented()).expect("the spec snapshot parses");
     assert!(
         !spec.methods.is_empty(),
         "the snapshot parsed but lists no methods; every test here would \

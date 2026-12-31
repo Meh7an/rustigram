@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! python3 ~/.claude/skills/telegram-docs-setup/scripts/make_spec_snapshot.py \
-//!     --tdocs tdocs --out crates/rustigram-types/tests/spec/bot-api-10.2.json
+//!     --tdocs tdocs --out crates/rustigram-types/tests/spec/bot-api-10.5.json
 //! ```
 //!
 //! It is committed deliberately. A spec change should arrive as a reviewable
@@ -16,6 +16,8 @@
 
 pub mod payload;
 pub mod rust_source;
+#[path = "../spec/mod.rs"]
+pub mod snapshot;
 
 use std::collections::BTreeMap;
 
@@ -79,17 +81,28 @@ pub type SpecType = BTreeMap<String, SpecField>;
 /// A spec method: its name maps straight to its parameter table.
 pub type SpecMethod = BTreeMap<String, SpecField>;
 
-const SNAPSHOT: &str = include_str!("../spec/bot-api-10.2.json");
+/// Loads the spec the crate is held to: the snapshot without the pending gaps.
+pub fn load() -> Spec {
+    parse(snapshot::implemented())
+}
 
-/// Loads the snapshot, panicking with a usable message if it is unreadable.
+/// Loads the snapshot as Telegram publishes it, pending gaps included.
+///
+/// Only for checking the snapshot itself, and that each pending entry is still
+/// a gap. Anything else would fail on work that is already planned.
+pub fn load_full() -> Spec {
+    parse(snapshot::full())
+}
+
+/// Panics with a usable message if the snapshot is unreadable.
 ///
 /// Failing loudly matters: a conformance suite that silently loads an empty
 /// spec passes every test while checking nothing, which is worse than no suite
 /// at all.
-pub fn load() -> Spec {
-    let spec: Spec = serde_json::from_str(SNAPSHOT).unwrap_or_else(|e| {
+fn parse(snapshot: serde_json::Value) -> Spec {
+    let spec: Spec = serde_json::from_value(snapshot).unwrap_or_else(|e| {
         panic!(
-            "the committed spec snapshot failed to parse: {e}\n\
+            "the committed spec snapshot does not have the expected shape: {e}\n\
              Regenerate it with make_spec_snapshot.py — do not hand-edit it."
         )
     });

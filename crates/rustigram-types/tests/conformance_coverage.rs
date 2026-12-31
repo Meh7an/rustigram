@@ -20,8 +20,10 @@
 
 mod common;
 
-use common::library_sources;
+use common::payload::{payload, round_trip, Fill};
 use common::rust_source::{parse_items, Item};
+use common::{library_sources, Spec};
+use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Spec entries that legitimately have no Rust counterpart.
@@ -38,7 +40,17 @@ const EXCEPTIONS: &[(&str, &str)] = &[(
 /// Every spec type exists, as a struct or as a union variant.
 #[test]
 fn every_spec_type_exists() {
-    let spec = common::load();
+    let missing = missing_types(&common::load());
+
+    assert!(
+        missing.is_empty(),
+        "{} spec type(s) have no Rust counterpart:\n  {:?}",
+        missing.len(),
+        missing
+    );
+}
+
+fn missing_types(spec: &Spec) -> BTreeSet<String> {
     let items = parse_items();
 
     // A union member may be modelled as an enum variant rather than a struct.
@@ -64,26 +76,29 @@ fn every_spec_type_exists() {
     }
 
     let excepted: BTreeSet<&str> = EXCEPTIONS.iter().map(|(n, _)| *n).collect();
-    let missing: Vec<&String> = spec
-        .types
+    spec.types
         .keys()
         .filter(|t| !covered.contains(*t) && !excepted.contains(t.as_str()))
-        .collect();
-
-    assert!(
-        missing.is_empty(),
-        "{} spec type(s) have no Rust counterpart:\n  {:?}",
-        missing.len(),
-        missing
-    );
+        .cloned()
+        .collect()
 }
 
 /// Every spec field exists on its Rust type.
 #[test]
 fn every_spec_field_exists() {
-    let spec = common::load();
+    let missing = missing_fields(&common::load());
+
+    assert!(
+        missing.is_empty(),
+        "{} spec field(s) are missing from their Rust type:\n  {}",
+        missing.len(),
+        joined(&missing)
+    );
+}
+
+fn missing_fields(spec: &Spec) -> BTreeSet<String> {
     let items = parse_items();
-    let mut missing = Vec::new();
+    let mut missing = BTreeSet::new();
     let mut checked = 0;
 
     for (type_name, spec_fields) in &spec.types {
@@ -105,7 +120,7 @@ fn every_spec_field_exists() {
             }
             checked += 1;
             if !item.fields.contains_key(field) {
-                missing.push(format!("  {type_name}.{field}"));
+                missing.insert(format!("{type_name}.{field}"));
             }
         }
     }
@@ -114,35 +129,121 @@ fn every_spec_field_exists() {
         checked > 1200,
         "only {checked} fields were compared; the parser is not seeing the surface"
     );
+    missing
+}
+
+/// Every kind of update the spec lists decodes as itself.
+///
+/// `Update` flattens its kind, so the field scan above skips the whole type. A
+/// kind missing from the enum would otherwise go unnoticed here and end up
+/// skipped by the poller, with the bot never told.
+#[test]
+fn every_update_kind_exists() {
+    let missing = missing_update_kinds(&common::load());
+
     assert!(
         missing.is_empty(),
-        "{} spec field(s) are missing from their Rust type:\n{}",
+        "{} update kind(s) do not decode, so a bot never receives them:\n{}",
         missing.len(),
-        missing.join("\n")
+        missing
+            .iter()
+            .map(|(kind, why)| format!("  {kind}: {why}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     );
+}
+
+/// Each `Update.kind` that does not decode as itself, with the reason.
+fn missing_update_kinds(spec: &Spec) -> BTreeMap<String, String> {
+    let kinds = spec.types["Update"]
+        .iter()
+        .filter(|(name, _)| *name != "update_id");
+
+    let mut missing = BTreeMap::new();
+    let mut checked = 0;
+    for (kind, field) in kinds {
+        checked += 1;
+        let delivered = payload(spec, field.kind(), Fill::Required, 0)
+            .map(|content| json!({ "update_id": 1, kind: content }))
+            .and_then(|update| round_trip::<rustigram_types::update::Update>(&update))
+            .and_then(|encoded| match encoded.get(kind) {
+                Some(_) => Ok(()),
+                None => Err(format!("came back as {encoded}")),
+            });
+        if let Err(why) = delivered {
+            missing.insert(format!("Update.{kind}"), why);
+        }
+    }
+    assert!(checked > 20, "only {checked} update kinds were checked");
+    missing
 }
 
 /// Every spec method has a `BotClient` entry point.
 #[test]
 fn every_spec_method_exists() {
-    let spec = common::load();
-    let client = library_sources()
-        .into_iter()
-        .find(|(p, _)| p.ends_with("client.rs"))
-        .map(|(_, t)| t)
-        .expect("client.rs is in the workspace");
-
-    let missing: Vec<&String> = spec
-        .methods
-        .keys()
-        .filter(|m| !client.contains(&format!("/// Calls `{m}`")))
-        .collect();
+    let missing = missing_methods(&common::load());
 
     assert!(
         missing.is_empty(),
         "{} spec method(s) have no BotClient entry point:\n  {:?}",
         missing.len(),
         missing
+    );
+}
+
+fn missing_methods(spec: &Spec) -> BTreeSet<String> {
+    let client = library_sources()
+        .into_iter()
+        .find(|(p, _)| p.ends_with("client.rs"))
+        .map(|(_, t)| t)
+        .expect("client.rs is in the workspace");
+
+    spec.methods
+        .keys()
+        .filter(|m| !client.contains(&format!("/// Calls `{m}`")))
+        .cloned()
+        .collect()
+}
+
+fn joined(entries: &BTreeSet<String>) -> String {
+    entries
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("\n  ")
+}
+
+/// A pending type, field or method that now exists must leave the pending list.
+///
+/// Asked of the full snapshot, with the same functions the tests above use, so
+/// an entry passes only while removing it would turn one of them red. Pending
+/// parameters are checked on the wire instead, by `optional_parameters` in
+/// rustigram-api.
+#[test]
+fn every_pending_entry_is_still_missing() {
+    let spec = common::load_full();
+    let pending = common::snapshot::pending();
+
+    let mut gaps = missing_types(&spec);
+    gaps.extend(missing_fields(&spec));
+    gaps.extend(missing_update_kinds(&spec).into_keys());
+    gaps.extend(missing_methods(&spec));
+
+    let implemented: BTreeSet<String> = pending
+        .types
+        .iter()
+        .chain(pending.renamed_types.keys())
+        .chain(&pending.fields)
+        .chain(&pending.methods)
+        .filter(|entry| !gaps.contains(*entry))
+        .cloned()
+        .collect();
+    assert!(
+        implemented.is_empty(),
+        "{} pending entr(ies) are implemented. Remove them from \
+         tests/spec/pending.json, so the suites start checking them:\n  {}",
+        implemented.len(),
+        joined(&implemented)
     );
 }
 

@@ -342,7 +342,8 @@ fn fixtures_match_the_builder_signatures(client: &BotClient) {
 #[test]
 fn every_media_builder_exposes_exactly_the_options_its_method_takes() {
     let source = include_str!("../src/methods/sending.rs");
-    let spec: SpecMethods = serde_json::from_str(SNAPSHOT).expect("the snapshot parses");
+    let spec: SpecMethods =
+        serde_json::from_value(snapshot::implemented()).expect("the snapshot parses");
     let mut wrong = Vec::new();
 
     for (builder, api_method, exposed) in media_builders(source) {
@@ -398,7 +399,8 @@ const SHARED_OPTIONS: &[&str] = &[
     "callback_query_id",
 ];
 
-const SNAPSHOT: &str = include_str!("../../rustigram-types/tests/spec/bot-api-10.2.json");
+#[path = "../../rustigram-types/tests/spec/mod.rs"]
+mod snapshot;
 
 #[derive(serde::Deserialize)]
 struct SpecMethods {

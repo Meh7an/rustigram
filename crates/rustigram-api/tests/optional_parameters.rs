@@ -32,7 +32,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 use wiremock::Request;
 
-const SNAPSHOT: &str = include_str!("../../rustigram-types/tests/spec/bot-api-10.2.json");
+#[path = "../../rustigram-types/tests/spec/mod.rs"]
+mod snapshot;
 
 #[derive(serde::Deserialize)]
 struct Spec {
@@ -430,10 +431,12 @@ fn fields_of(request: &Request) -> BTreeSet<String> {
     }
 }
 
-/// With every setter called, every optional spec parameter is on the wire.
-#[test]
-fn every_optional_parameter_reaches_the_wire() {
-    let spec: Spec = serde_json::from_str(SNAPSHOT).expect("the snapshot parses");
+fn parse(snapshot: Value) -> Spec {
+    serde_json::from_value(snapshot).expect("the snapshot parses")
+}
+
+/// Every field name each method was sent with, across the whole sweep.
+fn sent_by_method() -> BTreeMap<String, BTreeSet<String>> {
     let requests = sweep();
     assert!(
         requests.len() > 150,
@@ -452,9 +455,28 @@ fn every_optional_parameter_reaches_the_wire() {
             .or_default()
             .extend(fields_of(request));
     }
+    seen
+}
 
+/// With every setter called, every optional spec parameter is on the wire.
+#[test]
+fn every_optional_parameter_reaches_the_wire() {
+    let absent = absent_parameters(&parse(snapshot::implemented()), &sent_by_method());
+
+    assert!(
+        absent.is_empty(),
+        "{} optional parameter(s) were set on the builder and never reached the \
+         request. A setter that writes the wrong field, or a field whose \
+         serialisation is suppressed, looks exactly like this:\n  {}",
+        absent.len(),
+        absent.join("\n  ")
+    );
+}
+
+/// Each optional `method.parameter` the spec has and the sweep never sent.
+fn absent_parameters(spec: &Spec, seen: &BTreeMap<String, BTreeSet<String>>) -> Vec<String> {
     let mut absent = Vec::new();
-    for (method, sent) in &seen {
+    for (method, sent) in seen {
         let Some(params) = spec.methods.get(method) else {
             continue;
         };
@@ -468,26 +490,76 @@ fn every_optional_parameter_reaches_the_wire() {
             {
                 continue;
             }
-            absent.push(format!("  {method}.{name}"));
+            absent.push(format!("{method}.{name}"));
         }
     }
+    absent
+}
 
-    absent.sort();
-    absent.dedup();
+/// No request carries a parameter the spec does not define.
+///
+/// Telegram ignores a parameter it does not know, so a renamed or removed one
+/// fails without an error: the call succeeds and the option does nothing.
+#[test]
+fn no_request_carries_an_undefined_parameter() {
+    let undefined = undefined_parameters(&parse(snapshot::implemented()), &sent_by_method());
+
     assert!(
-        absent.is_empty(),
-        "{} optional parameter(s) were set on the builder and never reached the \
-         request. A setter that writes the wrong field, or a field whose \
-         serialisation is suppressed, looks exactly like this:\n{}",
-        absent.len(),
-        absent.join("\n")
+        undefined.is_empty(),
+        "{} parameter(s) were sent that the spec does not define for the \
+         method:\n  {}",
+        undefined.len(),
+        undefined.join("\n  ")
+    );
+}
+
+/// Each `method.parameter` the sweep sent and the spec does not have.
+fn undefined_parameters(spec: &Spec, seen: &BTreeMap<String, BTreeSet<String>>) -> Vec<String> {
+    let mut undefined = Vec::new();
+    for (method, sent) in seen {
+        let Some(params) = spec.methods.get(method) else {
+            continue;
+        };
+        for name in sent {
+            if !params.contains_key(name) {
+                undefined.push(format!("{method}.{name}"));
+            }
+        }
+    }
+    undefined
+}
+
+/// A pending parameter that now behaves as the spec says must leave the list.
+///
+/// Asked of the full snapshot, with the same functions the tests above use, so
+/// an entry passes only while removing it would turn one of them red.
+#[test]
+fn every_pending_parameter_is_still_a_gap() {
+    let spec = parse(snapshot::full());
+    let seen = sent_by_method();
+    let pending = snapshot::pending();
+
+    let mut gaps = absent_parameters(&spec, &seen);
+    gaps.extend(undefined_parameters(&spec, &seen));
+
+    let implemented: Vec<&String> = pending
+        .parameters
+        .iter()
+        .chain(&pending.undefined_parameters)
+        .filter(|entry| !gaps.contains(entry))
+        .collect();
+    assert!(
+        implemented.is_empty(),
+        "{} pending parameter(s) already match the spec. Remove them from \
+         rustigram-types/tests/spec/pending.json: {implemented:?}",
+        implemented.len()
     );
 }
 
 /// Each documented exception still describes a real spec parameter.
 #[test]
 fn every_sweep_exception_still_applies() {
-    let spec: Spec = serde_json::from_str(SNAPSHOT).expect("the snapshot parses");
+    let spec = parse(snapshot::implemented());
     let stale: Vec<String> = NOT_SET_BY_SWEEP
         .iter()
         .filter(|(m, p, _)| !spec.methods.get(*m).is_some_and(|ps| ps.contains_key(*p)))

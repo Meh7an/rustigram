@@ -26,7 +26,8 @@
 
 use std::collections::BTreeMap;
 
-const SNAPSHOT: &str = include_str!("../../rustigram-types/tests/spec/bot-api-10.2.json");
+#[path = "../../rustigram-types/tests/spec/mod.rs"]
+mod snapshot;
 
 #[derive(serde::Deserialize)]
 struct Spec {
@@ -295,7 +296,7 @@ fn every_declared_parameter_is_reachable() {
         sources.push_str(extra);
     }
 
-    let spec: Spec = serde_json::from_str(SNAPSHOT).expect("the snapshot parses");
+    let spec: Spec = serde_json::from_value(snapshot::implemented()).expect("the snapshot parses");
     let found = builders(&sources);
     assert!(
         found.len() > 100,
