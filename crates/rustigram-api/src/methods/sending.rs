@@ -2,11 +2,14 @@ use std::future::{Future, IntoFuture};
 use std::pin::Pin;
 
 use reqwest::multipart::{Form, Part};
-use serde::Serialize;
+use serde::ser::SerializeMap;
+use serde::{Serialize, Serializer};
 
 use rustigram_types::file::{InputFile, InputMedia, InputPaidMedia};
 use rustigram_types::keyboard::ReplyMarkup;
-use rustigram_types::message::{LinkPreviewOptions, Message, ParseMode, ReplyParameters};
+use rustigram_types::message::{
+    EphemeralMessageParameters, LinkPreviewOptions, Message, ParseMode, ReplyParameters,
+};
 use rustigram_types::poll::InputPollOption;
 use rustigram_types::suggested_post::SuggestedPostParameters;
 use rustigram_types::user::ChatId;
@@ -30,11 +33,140 @@ macro_rules! impl_into_future {
     };
 }
 
+// ─── Destination ─────────────────────────────────────────────────────────────
+
+/// Who a message is for: a whole chat, or one user who alone can see it.
+///
+/// Every method that can send an ephemeral message holds one of these, and each
+/// encoding is written in one place here. An ephemeral option lost on the way
+/// would post a private message to the whole chat.
+struct Destination {
+    chat_id: ChatId,
+    ephemeral_message_parameters: Option<EphemeralMessageParameters>,
+}
+
+impl Destination {
+    fn new(chat_id: impl Into<ChatId>) -> Self {
+        Self {
+            chat_id: chat_id.into(),
+            ephemeral_message_parameters: None,
+        }
+    }
+
+    /// The chat to name in the request, if any.
+    ///
+    /// Telegram ignores the chat of an ephemeral message without a receiver.
+    /// Leaving it out as well means that a server too old to know the ephemeral
+    /// parameters is not told where to post the message publicly.
+    fn chat_id(&self) -> Option<&ChatId> {
+        let named = self
+            .ephemeral_message_parameters
+            .as_ref()
+            .map_or(true, |params| params.receiver_user_id.is_some());
+        named.then_some(&self.chat_id)
+    }
+
+    fn receiver_user_id(&mut self, id: i64) {
+        self.ephemeral_message_parameters
+            .get_or_insert_with(|| EphemeralMessageParameters::new(id))
+            .receiver_user_id = Some(id);
+    }
+
+    fn callback_query_id(&mut self, id: String) -> &mut EphemeralMessageParameters {
+        let params = self
+            .ephemeral_message_parameters
+            .get_or_insert_with(|| EphemeralMessageParameters::reply(id.as_str()));
+        params.callback_query_id = Some(id);
+        params
+    }
+
+    fn ephemeral_reply(&mut self, callback_query_id: String) {
+        self.callback_query_id(callback_query_id).receiver_user_id = None;
+    }
+
+    /// Writes the multipart form of what [`Serialize`] writes as JSON.
+    fn write_to(&self, mut form: Form) -> Result<Form> {
+        if let Some(chat_id) = self.chat_id() {
+            form = form.text("chat_id", chat_id.to_string());
+        }
+        if let Some(params) = &self.ephemeral_message_parameters {
+            let json = serde_json::to_string(params)?;
+            form = form.text("ephemeral_message_parameters", json);
+        }
+        Ok(form)
+    }
+}
+
+impl Serialize for Destination {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+        if let Some(chat_id) = self.chat_id() {
+            map.serialize_entry("chat_id", chat_id)?;
+        }
+        if let Some(params) = &self.ephemeral_message_parameters {
+            map.serialize_entry("ephemeral_message_parameters", params)?;
+        }
+        map.end()
+    }
+}
+
+/// The setters of a method that can send an ephemeral message, given the path to
+/// its [`Destination`].
+macro_rules! ephemeral_setters {
+    ($($destination:ident).+) => {
+        /// Shows the message only to this user of the chat, as an ephemeral message.
+        ///
+        /// Unless the bot is an administrator of the chat, the message must also
+        /// answer something the user did in the last 15 seconds: see
+        /// [`callback_query_id`](Self::callback_query_id) and
+        /// [`ReplyParameters::ephemeral`]. Delivery is not guaranteed, especially
+        /// if the user is offline.
+        ///
+        /// Needs Bot API 10.3. A local Bot API server that is older may post the
+        /// message to the whole chat.
+        pub fn receiver_user_id(mut self, id: i64) -> Self {
+            self.$($destination).+.receiver_user_id(id);
+            self
+        }
+        /// The callback query that triggered this ephemeral message.
+        ///
+        /// Together with [`receiver_user_id`](Self::receiver_user_id), the message
+        /// goes to that user in the chat. On its own it does the same as
+        /// [`ephemeral_reply`](Self::ephemeral_reply).
+        pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
+            self.$($destination).+.callback_query_id(id.into());
+            self
+        }
+        /// Replies to a button press, and shows the message only to the user who
+        /// pressed it.
+        ///
+        /// Telegram finds the chat from the callback query, so the request names
+        /// neither the chat nor a receiver, and a receiver set earlier is dropped.
+        /// The bot does not have to be an administrator, or even a member. Send it
+        /// within 15 seconds of the press, and answer the query as well.
+        ///
+        /// Needs Bot API 10.4. An older server requires a chat for every message.
+        pub fn ephemeral_reply(mut self, callback_query_id: impl Into<String>) -> Self {
+            self.$($destination).+.ephemeral_reply(callback_query_id.into());
+            self
+        }
+        /// Sets every ephemeral parameter at once, in place of any set earlier.
+        ///
+        /// The other ephemeral setters cover the common cases. This one can also
+        /// show the message in place of the one with the button.
+        pub fn ephemeral_message_parameters(mut self, params: EphemeralMessageParameters) -> Self {
+            self.$($destination).+.ephemeral_message_parameters = Some(params);
+            self
+        }
+    };
+}
+
 // ─── sendMessage ─────────────────────────────────────────────────────────────
 
 #[derive(Serialize)]
 struct SendMessageParams {
-    chat_id: ChatId,
+    #[serde(flatten)]
+    destination: Destination,
     text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
@@ -62,10 +194,6 @@ struct SendMessageParams {
     reply_markup: Option<ReplyMarkup>,
     #[serde(skip_serializing_if = "Option::is_none")]
     suggested_post_parameters: Option<SuggestedPostParameters>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    receiver_user_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    callback_query_id: Option<String>,
 }
 
 /// Builder for the [`sendMessage`](https://core.telegram.org/bots/api#sendmessage) method.
@@ -83,7 +211,7 @@ impl SendMessage {
         Self {
             client,
             params: SendMessageParams {
-                chat_id: chat_id.into(),
+                destination: Destination::new(chat_id),
                 text: text.into(),
                 business_connection_id: None,
                 message_thread_id: None,
@@ -98,8 +226,6 @@ impl SendMessage {
                 reply_parameters: None,
                 reply_markup: None,
                 suggested_post_parameters: None,
-                receiver_user_id: None,
-                callback_query_id: None,
             },
         }
     }
@@ -165,8 +291,8 @@ impl SendMessage {
     }
     /// Convenience shortcut for `reply_parameters` — replies to an ephemeral message.
     ///
-    /// A reply to an ephemeral message must itself be sent as an ephemeral
-    /// message (see [`receiver_user_id`](Self::receiver_user_id)).
+    /// A reply to an ephemeral message must itself be an ephemeral message, so
+    /// set its [`receiver_user_id`](Self::receiver_user_id) too.
     pub fn reply_to_ephemeral(mut self, ephemeral_message_id: i64) -> Self {
         self.params.reply_parameters = Some(ReplyParameters::ephemeral(ephemeral_message_id));
         self
@@ -181,20 +307,7 @@ impl SendMessage {
         self.params.suggested_post_parameters = Some(params);
         self
     }
-    /// For outgoing ephemeral messages — the user who will receive the message.
-    ///
-    /// Group and supergroup chats only. Delivery is not guaranteed, especially
-    /// if the user is offline. See [`reply_to_ephemeral`](Self::reply_to_ephemeral)
-    /// for replying to an existing ephemeral message.
-    pub fn receiver_user_id(mut self, id: i64) -> Self {
-        self.params.receiver_user_id = Some(id);
-        self
-    }
-    /// For outgoing ephemeral messages — the callback query that triggered it, if any.
-    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
-        self.params.callback_query_id = Some(id.into());
-        self
-    }
+    ephemeral_setters!(params.destination);
 }
 
 impl_into_future!(SendMessage, Message, "sendMessage");
@@ -634,7 +747,8 @@ impl_into_future!(SendDice, Message, "sendDice");
 
 #[derive(Serialize)]
 struct SendLocationParams {
-    chat_id: ChatId,
+    #[serde(flatten)]
+    destination: Destination,
     latitude: f64,
     longitude: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -657,10 +771,6 @@ struct SendLocationParams {
     reply_parameters: Option<ReplyParameters>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reply_markup: Option<ReplyMarkup>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    receiver_user_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    callback_query_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -687,7 +797,7 @@ impl SendLocation {
         Self {
             client,
             params: SendLocationParams {
-                chat_id: chat_id.into(),
+                destination: Destination::new(chat_id),
                 latitude,
                 longitude,
                 message_thread_id: None,
@@ -700,8 +810,6 @@ impl SendLocation {
                 protect_content: None,
                 reply_parameters: None,
                 reply_markup: None,
-                receiver_user_id: None,
-                callback_query_id: None,
                 business_connection_id: None,
                 allow_paid_broadcast: None,
                 message_effect_id: None,
@@ -751,16 +859,7 @@ impl SendLocation {
         self.params.reply_markup = Some(m.into());
         self
     }
-    /// For outgoing ephemeral messages — the user who will receive the message.
-    pub fn receiver_user_id(mut self, id: i64) -> Self {
-        self.params.receiver_user_id = Some(id);
-        self
-    }
-    /// For outgoing ephemeral messages — the callback query that triggered it, if any.
-    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
-        self.params.callback_query_id = Some(id.into());
-        self
-    }
+    ephemeral_setters!(params.destination);
     /// Business connection ID for acting on behalf of a business account.
     pub fn business_connection_id(mut self, v: impl Into<String>) -> Self {
         self.params.business_connection_id = Some(v.into());
@@ -799,7 +898,8 @@ impl_into_future!(SendLocation, Message, "sendLocation");
 
 #[derive(Serialize)]
 struct SendContactParams {
-    chat_id: ChatId,
+    #[serde(flatten)]
+    destination: Destination,
     phone_number: String,
     first_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -818,10 +918,6 @@ struct SendContactParams {
     reply_parameters: Option<ReplyParameters>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reply_markup: Option<ReplyMarkup>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    receiver_user_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    callback_query_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -848,7 +944,7 @@ impl SendContact {
         Self {
             client,
             params: SendContactParams {
-                chat_id: chat_id.into(),
+                destination: Destination::new(chat_id),
                 phone_number: phone_number.into(),
                 first_name: first_name.into(),
                 last_name: None,
@@ -859,8 +955,6 @@ impl SendContact {
                 protect_content: None,
                 reply_parameters: None,
                 reply_markup: None,
-                receiver_user_id: None,
-                callback_query_id: None,
                 business_connection_id: None,
                 allow_paid_broadcast: None,
                 message_effect_id: None,
@@ -898,16 +992,7 @@ impl SendContact {
         self.params.reply_markup = Some(m.into());
         self
     }
-    /// For outgoing ephemeral messages — the user who will receive the message.
-    pub fn receiver_user_id(mut self, id: i64) -> Self {
-        self.params.receiver_user_id = Some(id);
-        self
-    }
-    /// For outgoing ephemeral messages — the callback query that triggered it, if any.
-    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
-        self.params.callback_query_id = Some(id.into());
-        self
-    }
+    ephemeral_setters!(params.destination);
     /// Business connection ID for acting on behalf of a business account.
     pub fn business_connection_id(mut self, v: impl Into<String>) -> Self {
         self.params.business_connection_id = Some(v.into());
@@ -1368,12 +1453,6 @@ fn apply_media_opts(mut form: Form, opts: &MediaSendOptions) -> Form {
     if let Some(v) = &opts.suggested_post_parameters {
         form = json_text(form, "suggested_post_parameters", v);
     }
-    if let Some(v) = opts.receiver_user_id {
-        form = form.text("receiver_user_id", v.to_string());
-    }
-    if let Some(v) = &opts.callback_query_id {
-        form = form.text("callback_query_id", v.clone());
-    }
     form
 }
 
@@ -1395,23 +1474,19 @@ struct MediaSendOptions {
     reply_parameters: Option<ReplyParameters>,
     reply_markup: Option<ReplyMarkup>,
     suggested_post_parameters: Option<SuggestedPostParameters>,
-    receiver_user_id: Option<i64>,
-    callback_query_id: Option<String>,
 }
 
 /// Builds the JSON body for a simple (non-file-upload) part of a media send.
 fn media_json_body(
-    chat_id: &ChatId,
+    destination: &Destination,
     media_field: &str,
     media_value: &str,
     opts: &MediaSendOptions,
     extra: serde_json::Value,
 ) -> serde_json::Value {
-    let mut map = serde_json::json!({
-        "chat_id": chat_id,
-        media_field: media_value,
-    });
+    let mut map = serde_json::json!(destination);
     let obj = map.as_object_mut().unwrap();
+    obj.insert(media_field.to_owned(), serde_json::json!(media_value));
     if let Some(v) = &opts.business_connection_id {
         obj.insert("business_connection_id".to_owned(), serde_json::json!(v));
     }
@@ -1457,12 +1532,6 @@ fn media_json_body(
     if let Some(v) = &opts.suggested_post_parameters {
         obj.insert("suggested_post_parameters".to_owned(), serde_json::json!(v));
     }
-    if let Some(v) = opts.receiver_user_id {
-        obj.insert("receiver_user_id".to_owned(), serde_json::json!(v));
-    }
-    if let Some(v) = &opts.callback_query_id {
-        obj.insert("callback_query_id".to_owned(), serde_json::json!(v));
-    }
     if let serde_json::Value::Object(extra_obj) = extra {
         for (k, v) in extra_obj {
             obj.insert(k, v);
@@ -1476,7 +1545,7 @@ fn media_json_body(
 /// Builder for the [`sendPhoto`](https://core.telegram.org/bots/api#sendphoto) method.
 pub struct SendPhoto {
     client: BotClient,
-    chat_id: ChatId,
+    destination: Destination,
     photo: InputFile,
     opts: MediaSendOptions,
 }
@@ -1485,7 +1554,7 @@ impl SendPhoto {
     pub(crate) fn new(client: BotClient, chat_id: impl Into<ChatId>, photo: InputFile) -> Self {
         Self {
             client,
-            chat_id: chat_id.into(),
+            destination: Destination::new(chat_id),
             photo,
             opts: MediaSendOptions::default(),
         }
@@ -1563,16 +1632,7 @@ impl SendPhoto {
         self.opts.suggested_post_parameters = Some(params);
         self
     }
-    /// For outgoing ephemeral messages — the user who will receive the message.
-    pub fn receiver_user_id(mut self, id: i64) -> Self {
-        self.opts.receiver_user_id = Some(id);
-        self
-    }
-    /// For outgoing ephemeral messages — the callback query that triggered it, if any.
-    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
-        self.opts.callback_query_id = Some(id.into());
-        self
-    }
+    ephemeral_setters!(destination);
     /// Attaches a message effect (animated emoji reaction) to the message.
     pub fn message_effect_id(mut self, id: impl Into<String>) -> Self {
         self.opts.message_effect_id = Some(id.into());
@@ -1597,13 +1657,13 @@ impl IntoFuture for SendPhoto {
                         .mime_str(mime_type)
                         .map_err(crate::error::Error::decode)?;
                     let mut form = Form::new().part("photo", part);
-                    form = form.text("chat_id", self.chat_id.to_string());
+                    form = self.destination.write_to(form)?;
                     form = apply_media_opts(form, &self.opts);
                     self.client.post_multipart("sendPhoto", form).await
                 }
                 _ => {
                     let body = media_json_body(
-                        &self.chat_id,
+                        &self.destination,
                         "photo",
                         self.photo.as_str(),
                         &self.opts,
@@ -1621,7 +1681,7 @@ impl IntoFuture for SendPhoto {
 /// Builder for the [`sendLivePhoto`](https://core.telegram.org/bots/api#sendlivephoto) method.
 pub struct SendLivePhoto {
     client: BotClient,
-    chat_id: ChatId,
+    destination: Destination,
     live_photo: InputFile,
     photo: InputFile,
     opts: MediaSendOptions,
@@ -1636,7 +1696,7 @@ impl SendLivePhoto {
     ) -> Self {
         Self {
             client,
-            chat_id: chat_id.into(),
+            destination: Destination::new(chat_id),
             live_photo,
             photo,
             opts: MediaSendOptions::default(),
@@ -1685,16 +1745,7 @@ impl SendLivePhoto {
         self.opts.caption_entities = Some(entities);
         self
     }
-    /// Sends the message as ephemeral, visible only to this user.
-    pub fn receiver_user_id(mut self, id: i64) -> Self {
-        self.opts.receiver_user_id = Some(id);
-        self
-    }
-    /// Identifier of the callback query this ephemeral message answers.
-    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
-        self.opts.callback_query_id = Some(id.into());
-        self
-    }
+    ephemeral_setters!(destination);
     /// Sends the message silently.
     pub fn disable_notification(mut self, v: bool) -> Self {
         self.opts.disable_notification = Some(v);
@@ -1742,8 +1793,7 @@ impl IntoFuture for SendLivePhoto {
             let ph_bytes = self.photo.requires_multipart();
 
             if lp_bytes || ph_bytes {
-                let mut form = Form::new();
-                form = form.text("chat_id", self.chat_id.to_string());
+                let mut form = self.destination.write_to(Form::new())?;
 
                 if let InputFile::Bytes {
                     filename,
@@ -1780,7 +1830,7 @@ impl IntoFuture for SendLivePhoto {
                 self.client.post_multipart("sendLivePhoto", form).await
             } else {
                 let mut body = media_json_body(
-                    &self.chat_id,
+                    &self.destination,
                     "live_photo",
                     self.live_photo.as_str(),
                     &self.opts,
@@ -1851,8 +1901,8 @@ macro_rules! media_sender {
         pub struct $name {
             /// The API client to use for sending the request.
             client: BotClient,
-            /// Unique identifier for the target chat or username of the target channel.
-            chat_id: ChatId,
+            /// The target chat, and the user in it if the message is ephemeral.
+            destination: Destination,
             /// The file to send. Can be a file ID, URL, or new upload.
             file: InputFile,
             /// Common optional parameters for media sending.
@@ -1865,7 +1915,7 @@ macro_rules! media_sender {
             pub(crate) fn new(client: BotClient, chat_id: impl Into<ChatId>, file: InputFile) -> Self {
                 Self {
                     client,
-                    chat_id: chat_id.into(),
+                    destination: Destination::new(chat_id),
                     file,
                     opts: MediaSendOptions::default(),
                     $($extra_field: None,)*
@@ -1896,10 +1946,7 @@ macro_rules! media_sender {
             pub fn reply_markup(mut self, m: impl Into<ReplyMarkup>) -> Self { self.opts.reply_markup = Some(m.into()); self }
             /// Suggested post parameters for channel direct messages chats.
             pub fn suggested_post_parameters(mut self, params: SuggestedPostParameters) -> Self { self.opts.suggested_post_parameters = Some(params); self }
-            /// For outgoing ephemeral messages — the user who will receive the message.
-            pub fn receiver_user_id(mut self, id: i64) -> Self { self.opts.receiver_user_id = Some(id); self }
-            /// For outgoing ephemeral messages — the callback query that triggered it, if any.
-            pub fn callback_query_id(mut self, id: impl Into<String>) -> Self { self.opts.callback_query_id = Some(id.into()); self }
+            ephemeral_setters!(destination);
 
             $(
                 #[doc = concat!("Sets the ", stringify!($extra_field), " for the media.")]
@@ -1923,7 +1970,7 @@ macro_rules! media_sender {
                                 .mime_str(mime_type)
                                 .map_err(crate::error::Error::decode)?;
                             let mut form = Form::new().part($field, part);
-                            form = form.text("chat_id", self.chat_id.to_string());
+                            form = self.destination.write_to(form)?;
                             // The shared helper, not a copy of its field list.
                             // This block used to enumerate the options by hand
                             // and covered ten of the seventeen, so every builder
@@ -1947,7 +1994,7 @@ macro_rules! media_sender {
                                     extra[stringify!($extra_field)] = serde_json::json!(v);
                                 }
                             )*
-                            let body = media_json_body(&self.chat_id, $field, self.file.as_str(), &self.opts, extra);
+                            let body = media_json_body(&self.destination, $field, self.file.as_str(), &self.opts, extra);
                             self.client.post_json($method, &body).await
                         }
                     }
@@ -2330,7 +2377,8 @@ impl_into_future!(
 
 #[derive(Serialize)]
 struct SendVenueParams {
-    chat_id: ChatId,
+    #[serde(flatten)]
+    destination: Destination,
     latitude: f64,
     longitude: f64,
     title: String,
@@ -2355,10 +2403,6 @@ struct SendVenueParams {
     reply_parameters: Option<ReplyParameters>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reply_markup: Option<ReplyMarkup>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    receiver_user_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    callback_query_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2387,7 +2431,7 @@ impl SendVenue {
         Self {
             client,
             params: SendVenueParams {
-                chat_id: chat_id.into(),
+                destination: Destination::new(chat_id),
                 latitude,
                 longitude,
                 title: title.into(),
@@ -2402,8 +2446,6 @@ impl SendVenue {
                 protect_content: None,
                 reply_parameters: None,
                 reply_markup: None,
-                receiver_user_id: None,
-                callback_query_id: None,
                 business_connection_id: None,
                 allow_paid_broadcast: None,
                 message_effect_id: None,
@@ -2461,16 +2503,7 @@ impl SendVenue {
         self.params.reply_markup = Some(m.into());
         self
     }
-    /// For outgoing ephemeral messages — the user who will receive the message.
-    pub fn receiver_user_id(mut self, id: i64) -> Self {
-        self.params.receiver_user_id = Some(id);
-        self
-    }
-    /// For outgoing ephemeral messages — the callback query that triggered it, if any.
-    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
-        self.params.callback_query_id = Some(id.into());
-        self
-    }
+    ephemeral_setters!(params.destination);
     /// Business connection ID for acting on behalf of a business account.
     pub fn business_connection_id(mut self, v: impl Into<String>) -> Self {
         self.params.business_connection_id = Some(v.into());
@@ -2928,7 +2961,8 @@ impl_into_future!(SendChecklist, Message, "sendChecklist");
 
 #[derive(Serialize)]
 struct SendRichMessageParams {
-    chat_id: ChatId,
+    #[serde(flatten)]
+    destination: Destination,
     rich_message: rustigram_types::rich_message::InputRichMessage,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
@@ -2967,7 +3001,7 @@ impl SendRichMessage {
         Self {
             client,
             params: SendRichMessageParams {
-                chat_id: chat_id.into(),
+                destination: Destination::new(chat_id),
                 rich_message,
                 business_connection_id: None,
                 message_thread_id: None,
@@ -3033,6 +3067,7 @@ impl SendRichMessage {
         self.params.reply_markup = Some(m.into());
         self
     }
+    ephemeral_setters!(params.destination);
 }
 
 impl_into_future!(SendRichMessage, Message, "sendRichMessage");
@@ -3168,7 +3203,7 @@ mod tests {
             .collect();
         assert_eq!(
             fields.len(),
-            17,
+            15,
             "field count changed; update both send paths"
         );
 

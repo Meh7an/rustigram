@@ -169,10 +169,11 @@ pub use keyboard::{
 };
 pub use managed_bot::ManagedBotCreated;
 pub use message::{
-    ChatOwnerChanged, ChatOwnerLeft, Contact, Dice, ExternalReplyInfo, InaccessibleMessage,
-    LinkPreviewOptions, MaybeInaccessibleMessage, Message, MessageAutoDeleteTimerChanged,
-    MessageEntity, MessageEntityKind, MessageId, MessageOrigin, ParseMode, ProximityAlertTriggered,
-    ReactionType, ReplyParameters, TextQuote, WebAppData, WebAppInfo, WriteAccessAllowed,
+    ChatOwnerChanged, ChatOwnerLeft, Contact, Dice, EphemeralMessageParameters, ExternalReplyInfo,
+    InaccessibleMessage, LinkPreviewOptions, MaybeInaccessibleMessage, Message,
+    MessageAutoDeleteTimerChanged, MessageEntity, MessageEntityKind, MessageId, MessageOrigin,
+    ParseMode, ProximityAlertTriggered, ReactionType, ReplyParameters, TextQuote, WebAppData,
+    WebAppInfo, WriteAccessAllowed,
 };
 pub use passport::{
     EncryptedCredentials, EncryptedPassportElement, PassportData, PassportElementError,

@@ -100,6 +100,14 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
             )],
         ),
         (
+            "EphemeralMessageParameters",
+            vec![encoded(
+                EphemeralMessageParameters::new(1)
+                    .callback_query_id("1")
+                    .replace_callback_query_message(true),
+            )],
+        ),
+        (
             "InlineKeyboardButton",
             every_button()
                 .into_iter()
@@ -345,6 +353,15 @@ fn a_type_built_with_required_values_only_sends_only_those() {
     assert_eq!(
         encoded(ReplyParameters::ephemeral(7)),
         json!({ "ephemeral_message_id": 7 })
+    );
+
+    assert_eq!(
+        encoded(EphemeralMessageParameters::new(9)),
+        json!({ "receiver_user_id": 9 })
+    );
+    assert_eq!(
+        encoded(EphemeralMessageParameters::reply("q")),
+        json!({ "callback_query_id": "q" })
     );
 
     let content = InputTextMessageContent::new("Hello!");

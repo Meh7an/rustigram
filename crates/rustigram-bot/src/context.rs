@@ -140,13 +140,11 @@ impl Context {
     /// Returns the ephemeral message identifier, if the current update's
     /// message is an ephemeral message.
     ///
-    /// Note that this is unrelated to [`Context::reply`] — replying to an
-    /// ephemeral message still requires calling [`BotClient::send_message`]
-    /// directly with `.receiver_user_id(...)` (and, within 15 seconds of the
-    /// triggering action, `.callback_query_id(...)` or
-    /// [`ReplyParameters::reply_to_ephemeral`](rustigram_types::message::ReplyParameters::reply_to_ephemeral)),
-    /// since `reply()`'s signature has no room for the extra targeting
-    /// parameters without a breaking change.
+    /// [`Context::reply`] does not use it, so what it sends is not ephemeral. To
+    /// answer an ephemeral message privately, call [`BotClient::send_message`]
+    /// within 15 seconds with `.receiver_user_id(..)` and
+    /// `.reply_to_ephemeral(..)`. To answer a button press privately, use
+    /// `.ephemeral_reply(..)` with the identifier of the callback query.
     #[must_use]
     pub fn ephemeral_message_id(&self) -> Option<i64> {
         self.message()?.ephemeral_message_id

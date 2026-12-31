@@ -352,6 +352,9 @@ fn every_media_builder_exposes_exactly_the_options_its_method_takes() {
             continue;
         };
         for option in &exposed {
+            if FILLS_THE_EPHEMERAL_OBJECT.contains(&option.as_str()) {
+                continue;
+            }
             if !params.contains_key(option.as_str()) {
                 wrong.push(format!(
                     "  {api_method}: exposes `{option}`, which the spec does not \
@@ -378,7 +381,15 @@ fn every_media_builder_exposes_exactly_the_options_its_method_takes() {
     );
 }
 
-/// The options that live in `MediaSendOptions` and vary by method.
+/// Setters named after no parameter, because they fill
+/// `ephemeral_message_parameters`.
+///
+/// `ephemeral_sends.rs` checks what each of them puts in the request.
+const FILLS_THE_EPHEMERAL_OBJECT: &[&str] =
+    &["receiver_user_id", "callback_query_id", "ephemeral_reply"];
+
+/// The options every media method may take, kept in `MediaSendOptions` or, for
+/// the ephemeral one, in `Destination`.
 const SHARED_OPTIONS: &[&str] = &[
     "business_connection_id",
     "message_thread_id",
@@ -395,8 +406,7 @@ const SHARED_OPTIONS: &[&str] = &[
     "reply_parameters",
     "reply_markup",
     "suggested_post_parameters",
-    "receiver_user_id",
-    "callback_query_id",
+    "ephemeral_message_parameters",
 ];
 
 #[path = "../../rustigram-types/tests/spec/mod.rs"]
@@ -406,6 +416,27 @@ mod snapshot;
 struct SpecMethods {
     methods:
         std::collections::BTreeMap<String, std::collections::BTreeMap<String, serde_json::Value>>,
+}
+
+/// The names of the setters written out in a piece of source.
+fn setters(source: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = source;
+    while let Some(at) = rest.find("pub fn ") {
+        rest = &rest[at + 7..];
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        // A setter takes `mut self`; `new` and `into_future` do not.
+        let after = &rest[name.len()..];
+        if after.trim_start().starts_with('(')
+            && after[..after.find(')').unwrap_or(0).max(1)].contains("mut self")
+        {
+            found.push(name);
+        }
+    }
+    found
 }
 
 /// Every media builder, as (builder, API method, shared options it exposes).
@@ -425,11 +456,29 @@ fn media_builders(source: &str) -> Vec<(String, String, Vec<String>)> {
         "reply_parameters",
         "reply_markup",
         "suggested_post_parameters",
-        "receiver_user_id",
-        "callback_query_id",
     ];
 
+    // The setters `ephemeral_setters!` generates, read from its definition. A
+    // builder has all of them or, without the macro call, none.
+    let ephemeral = setters(
+        source
+            .split("macro_rules! ephemeral_setters {")
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .expect("the ephemeral_setters! definition"),
+    );
+    let ephemeral_in = |body: &str| {
+        let used = body.contains("ephemeral_setters!(");
+        ephemeral.iter().filter(move |_| used).cloned()
+    };
+
     let mut found = Vec::new();
+
+    let macro_body = source
+        .split("macro_rules! media_sender {")
+        .nth(1)
+        .and_then(|rest| rest.split("\n}").next())
+        .expect("the media_sender! definition");
 
     // ── The generated seven ────────────────────────────────────────────────
     for block in source.split("media_sender!(").skip(1) {
@@ -460,6 +509,7 @@ fn media_builders(source: &str) -> Vec<(String, String, Vec<String>)> {
             .iter()
             .map(|s| (*s).to_owned())
             .chain(caption_opts)
+            .chain(ephemeral_in(macro_body))
             .collect();
         found.push((builder, (*api_method).to_owned(), exposed));
     }
@@ -497,22 +547,8 @@ fn media_builders(source: &str) -> Vec<(String, String, Vec<String>)> {
                 .find("\nimpl ")
                 .map_or(source.len(), |o| start + 5 + o)];
 
-        let mut exposed = Vec::new();
-        let mut rest = impl_block;
-        while let Some(at) = rest.find("pub fn ") {
-            rest = &rest[at + 7..];
-            let name: String = rest
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect();
-            // A setter takes `mut self`; `new` and `into_future` do not.
-            let after = &rest[name.len()..];
-            if after.trim_start().starts_with('(')
-                && after[..after.find(')').unwrap_or(0).max(1)].contains("mut self")
-            {
-                exposed.push(name);
-            }
-        }
+        let mut exposed = setters(impl_block);
+        exposed.extend(ephemeral_in(impl_block));
 
         // The API method is named in the `IntoFuture` impl, which is a separate
         // block from the setters — reading it from the send call rather than

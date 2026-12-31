@@ -212,6 +212,22 @@ pub fn multipart_field_names(request: &Request) -> Vec<String> {
     names
 }
 
+/// The text of one field in a captured `multipart/form-data` body.
+///
+/// For text fields only. Fails if the field was sent twice, because which of the
+/// two a server reads is anyone's guess.
+pub fn multipart_text(request: &Request, field: &str) -> Option<String> {
+    let body = String::from_utf8_lossy(&request.body);
+    let header = format!("; name=\"{field}\"\r\n");
+    let mut parts = body.split(&header).skip(1);
+    let part = parts.next()?;
+    assert!(parts.next().is_none(), "the form carries `{field}` twice");
+
+    let (_, content) = part.split_once("\r\n")?;
+    let (text, _) = content.split_once("\r\n--")?;
+    Some(text.to_owned())
+}
+
 /// Asserts a multipart request carries exactly these field names.
 pub fn assert_multipart_fields(request: &Request, expected: &[&str]) {
     let actual = multipart_field_names(request);

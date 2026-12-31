@@ -904,6 +904,88 @@ impl ReplyParameters {
     }
 }
 
+/// Parameters that make a message ephemeral, so that only one user sees it.
+///
+/// ```rust
+/// use rustigram_types::message::EphemeralMessageParameters;
+///
+/// let for_one_member = EphemeralMessageParameters::new(42);
+/// let in_place_of_the_buttons = EphemeralMessageParameters::reply("query id")
+///     .replace_callback_query_message(true);
+/// ```
+///
+/// Needs Bot API 10.3, or 10.4 for [`reply`](Self::reply). A local Bot API
+/// server that is older does not know these parameters, and may post the message
+/// to the whole chat.
+///
+/// `#[non_exhaustive]`, so that Bot API field additions stay non-breaking. There
+/// is no [`Default`], because the message has to be for someone.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EphemeralMessageParameters {
+    /// Identifier of the user who will receive the message. If omitted, the
+    /// message is a reply to `callback_query_id`, and the `chat_id` of the
+    /// method is ignored. Together with `callback_query_id`, it must be the user
+    /// who pressed the button. Must be omitted in chats where the bot isn't a
+    /// member, unless the message is a reply to an ephemeral message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receiver_user_id: Option<i64>,
+    /// Identifier of the callback query that triggered the message. The bot must
+    /// still answer it with `answerCallbackQuery`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub callback_query_id: Option<String>,
+    /// `true` if the message must be shown in place of the one with the button.
+    /// Must be `false` for callback queries from ephemeral messages, which are
+    /// edited with the `editEphemeralMessage…` methods instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replace_callback_query_message: Option<bool>,
+}
+
+impl EphemeralMessageParameters {
+    /// Shows the message only to this user of the chat it is sent to.
+    ///
+    /// Unless the bot is an administrator there, the message must also answer
+    /// something the user did in the last 15 seconds: a button press, named with
+    /// [`callback_query_id`](Self::callback_query_id), or an ephemeral message,
+    /// named with [`ReplyParameters::ephemeral`].
+    #[must_use]
+    pub fn new(receiver_user_id: i64) -> Self {
+        Self {
+            receiver_user_id: Some(receiver_user_id),
+            callback_query_id: None,
+            replace_callback_query_message: None,
+        }
+    }
+
+    /// Replies to a button press, and shows the message only to the user who
+    /// pressed it.
+    ///
+    /// The bot does not have to be a member of the chat. Not available for
+    /// buttons in channel direct messages chats.
+    #[must_use]
+    pub fn reply(callback_query_id: impl Into<String>) -> Self {
+        Self {
+            receiver_user_id: None,
+            callback_query_id: Some(callback_query_id.into()),
+            replace_callback_query_message: None,
+        }
+    }
+
+    /// Sets the callback query that triggered the message.
+    #[must_use]
+    pub fn callback_query_id(mut self, id: impl Into<String>) -> Self {
+        self.callback_query_id = Some(id.into());
+        self
+    }
+
+    /// Shows the message in place of the one with the button that was pressed.
+    #[must_use]
+    pub fn replace_callback_query_message(mut self, v: bool) -> Self {
+        self.replace_callback_query_message = Some(v);
+        self
+    }
+}
+
 /// Text parse mode for message formatting.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ParseMode {

@@ -252,10 +252,10 @@ fn every_pending_entry_is_still_missing() {
 /// A builder's parameters are not all in one struct. `#[serde(flatten)]` pulls
 /// them from another type — the `edit*` methods get `chat_id`, `message_id`, and
 /// `inline_message_id` from an `EditTarget` enum — the multipart senders keep
-/// theirs in a shared `opts: MediaSendOptions`, and `setWebhook` holds its
-/// certificate on the builder rather than in `Params` because uploading one
-/// switches the request to multipart. A scan that reads only `{Method}Params`
-/// reports all of those as missing.
+/// theirs in a shared `opts: MediaSendOptions` and `destination: Destination`,
+/// and `setWebhook` holds its certificate on the builder rather than in `Params`
+/// because uploading one switches the request to multipart. A scan that reads
+/// only `{Method}Params` reports all of those as missing.
 fn builder_parameters(items: &BTreeMap<String, Item>, method: &str) -> BTreeSet<String> {
     fn collect(
         items: &BTreeMap<String, Item>,
@@ -273,7 +273,7 @@ fn builder_parameters(items: &BTreeMap<String, Item>, method: &str) -> BTreeSet<
                 .trim_start_matches("Option<")
                 .trim_end_matches('>')
                 .trim();
-            if info.flattened || field == "opts" || field == "params" {
+            if info.flattened || ["opts", "params", "destination"].contains(&field.as_str()) {
                 collect(items, inner, out, depth + 1);
                 // A flattened enum contributes the fields of its variants.
                 if let Some(target) = items.get(inner) {
