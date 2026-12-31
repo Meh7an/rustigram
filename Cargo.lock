@@ -1366,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "rustigram"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "anyhow",
  "rustigram-api",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "rustigram-api"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "bytes",
  "reqwest",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "rustigram-bot"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "rustigram-macros"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1426,7 +1426,7 @@ dependencies = [
 
 [[package]]
 name = "rustigram-miniapp"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "axum",
  "base64",
@@ -1449,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "rustigram-types"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "serde",
  "serde_json",

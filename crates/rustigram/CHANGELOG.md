@@ -7,6 +7,99 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.13.0...rustigram-v0.14.0) - 2026-12-31
+
+A message no longer gets lost because Telegram put something new in it. Your bot
+receives the message, and only the new part is marked as unknown. There is one
+breaking change: a `match` on some enums now needs a `_` arm.
+
+### Breaking
+
+**A `match` on these 13 enums needs a `_` arm.** Telegram keeps adding to them,
+so they are now `#[non_exhaustive]`, and most have a new `Unknown` variant:
+
+- `MessageEntityKind`, `ChatType`, `ButtonStyle`, `StickerType`, `MaskPoint` and
+  `PollType`
+- `RichBlock`, `RichTextNode`, `MessageOrigin`, `PaidMedia`, `BackgroundType` and
+  `BackgroundFill`
+- `UpdateKind`, which has no `Unknown` variant
+
+```rust
+// before
+match chat.kind {
+    ChatType::Private => greet(),
+    ChatType::Group | ChatType::Supergroup => announce(),
+    ChatType::Channel => {}
+}
+// after
+match chat.kind {
+    ChatType::Private => greet(),
+    ChatType::Group | ChatType::Supergroup => announce(),
+    ChatType::Channel => {}
+    _ => {} // a type added after this release, as `ChatType::Unknown(name)`
+}
+```
+
+You only have to do this once. Later additions to these enums will not break your
+code.
+
+### Added
+
+**Bank card numbers and TON addresses are recognised in messages.** Telegram
+marks both since Bot API 10.4. They are the new `MessageEntityKind::BankCardNumber`
+and `MessageEntityKind::TonAddress`.
+
+**The first 12 enums above have an `Unknown` variant** for a kind this version
+does not know. In the first group it holds the name Telegram sent, and in the
+second an `UnknownKind`:
+
+```rust
+match &block {
+    RichBlock::Unknown(unknown) => println!("skipped a {} block", unknown.kind()),
+    _ => render(&block),
+}
+```
+
+If you send the value back to Telegram, it goes back unchanged.
+
+### Fixed
+
+**A message with something new in it is delivered.** One entity, rich block or
+button style that rustigram did not know made the whole message unreadable. Bots
+that use polling skipped it, and bots that use a webhook rejected it. Any user
+could cause this by sending a bank card number. The message now arrives, with the
+new part as `Unknown`.
+
+**A webhook bot no longer receives the same unreadable update again and again.**
+The server answered such an update with 422, so Telegram kept sending it. It is
+now logged as an error with its `update_id` and answered with 200, the same way
+polling skips one. It does not reach a handler. If an update is stuck this way
+when you upgrade, your bot receives it if this version can read it, and skips it
+if not.
+
+**The webhook server checks the secret before it reads the request.** A wrong or
+missing secret is now always answered with 401. It used to get 400, 413, 415 or
+422 if the body was invalid too.
+
+**The log line for a skipped update no longer quotes the update.** It could
+contain what a user wrote:
+
+```text
+before: invalid type: string "my secret", expected i64
+after:  invalid type: string, expected i64
+```
+
+### Notes
+
+- **This release supports Bot API 10.2**, plus the two message entities from 10.4.
+  Support for 10.5 is planned for 0.15.0.
+- An update about a chat member, a reaction or a chat boost is still skipped as a
+  whole if it contains a kind this version does not know.
+- A webhook request with JSON but no `update_id` is still answered with 422. It
+  now also logs a warning.
+- The minimum `serde` version is now 1.0.164. If your lock file has an older one,
+  run `cargo update -p serde`.
+
 ## [0.13.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.12.0...rustigram-v0.13.0) - 2026-12-31
 
 Keeps the bot token and other secrets out of errors and debug output, and keeps

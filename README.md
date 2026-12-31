@@ -12,7 +12,7 @@ A comprehensive, async-first Rust framework for the [Telegram Bot API](https://c
 
 ```toml
 [dependencies]
-rustigram = "0.13.0"
+rustigram = "0.14.0"
 tokio     = { version = "1", features = ["full"] }
 ```
 
@@ -33,7 +33,7 @@ The framework is split into focused crates so you can depend on only what you ne
 | `rustigram-miniapp` | Axum extractors and initData validation for Telegram Mini Apps |
 | `rustigram`         | Public facade re-exporting all sub-crates                      |
 
-**Supported Bot API version:** 10.2 (July 2026)
+**Supported Bot API version:** 10.2 (July 2026), plus the `bank_card_number` and `ton_address` message entities from 10.4
 **Minimum Rust version:** 1.75
 
 ---
@@ -722,17 +722,36 @@ The test suite requires no bot token — all tests use hand-crafted in-memory da
 cargo test --workspace
 ```
 
-| Suite               | Count | What is tested                                                     |
-| ------------------- | ----- | ------------------------------------------------------------------ |
-| `types_tests`       | 62    | Serde round-trips, service messages, union dispatch, `Update`      |
-| `dispatcher_tests`  | 22    | All filters, combinators, `Context` helpers, state storage         |
-| `client_tests`      | 11    | Token validation, error types, client config                       |
-| `vectors`           | 11    | Mini App initData validation against fixed vectors                 |
-| `version_numbers`   | 3     | README, `lib.rs`, and `Cargo.toml` versions agree                  |
-| inline unit tests   | 47    | Webhook auth, builder params, initData parsing, gateway signing    |
-| doc-tests           | 2     | Executable examples in the public docs                             |
-
-**159 tests in total.**
+| Suite                        | What is tested                                                          |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `conformance_coverage`       | Everything in the Bot API spec exists, or is listed as a known gap      |
+| `conformance_discriminants`  | Tagged enums accept the `type` Telegram sends                           |
+| `conformance_optionality`    | Optional fields can be absent, and defined ones can be present          |
+| `conformance_roundtrip`      | Every type survives a JSON round trip                                   |
+| `conformance_surface`        | No type is unreachable or left untyped                                  |
+| `conformance_untagged`       | Untagged enums pick the right variant                                   |
+| `conformance_values`         | Every documented string value is accepted                               |
+| `spec_snapshot`              | The committed Bot API spec is sound and current                         |
+| `unknown_kinds`              | A kind this version does not know never costs the whole message         |
+| `debug_redaction`            | Payment provider tokens stay out of `Debug` output                      |
+| `types_tests`                | Serde round-trips, service messages, union dispatch, `Update`           |
+| `client_tests`               | Token validation, error types, client config                            |
+| `request_construction`       | Every builder sends a well-formed request                               |
+| `builder_reachability`       | Every parameter can be set by a caller                                  |
+| `optional_parameters`        | Every optional parameter reaches Telegram                               |
+| `media_send_paths`           | Media options arrive for uploads as well as for file IDs and URLs       |
+| `upload_paths`               | Uploads that are not media sends                                        |
+| `response_handling`          | Flood control, error replies, broken responses                          |
+| `test_environment`           | Requests to Telegram's test environment                                 |
+| `token_redaction`            | The bot token stays out of errors and `Debug` output                    |
+| `mock_harness`               | The mock server the request tests use                                   |
+| `dispatcher_tests`           | All filters, combinators, `Context` helpers, state storage              |
+| `dispatch_routing`           | Which handler runs, and what happens when one fails                     |
+| `update_sources`             | Long polling and the webhook server                                     |
+| `vectors`                    | Mini App initData validation against fixed vectors                      |
+| `version_numbers`            | README, `lib.rs`, and `Cargo.toml` versions agree                       |
+| inline unit tests            | Webhook auth, builder params, initData parsing, gateway signing         |
+| doc-tests                    | Executable examples in the public docs                                  |
 
 ---
 
