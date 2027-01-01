@@ -6,6 +6,7 @@ use crate::message::Message;
 use crate::payments::{BotSubscriptionUpdated, PreCheckoutQuery, ShippingQuery};
 use crate::poll::{Poll, PollAnswer};
 use crate::user::User;
+use crate::widget::{SharedWidgetQuery, WidgetQuery};
 
 /// An incoming update from Telegram.
 ///
@@ -82,13 +83,19 @@ pub enum UpdateKind {
     Subscription(BotSubscriptionUpdated),
     /// A user asked the bot to stop the generation of a message.
     StoppedMessageGeneration(MessageGenerationStopped),
+    /// New incoming query from a widget in a message sent by the bot or via the bot.
+    WidgetQuery(WidgetQuery),
+    /// New incoming query from a forwarded message with a shared widget.
+    SharedWidgetQuery(SharedWidgetQuery),
 }
 
 impl Update {
-    /// Returns the `chat_id` if the update contains a message or callback query,
-    /// or if a user stopped a draft.
+    /// Returns the `chat_id` if the update contains a message, a callback query or
+    /// a widget query, or if a user stopped a draft.
     ///
-    /// A callback query without a [`message`](CallbackQuery::message) has no chat.
+    /// Some queries have no chat: a callback query without a
+    /// [`message`](CallbackQuery::message), a query from a widget in an inline
+    /// message, and every [`SharedWidgetQuery`].
     #[must_use]
     pub fn chat_id(&self) -> Option<i64> {
         match &self.kind {
@@ -101,6 +108,7 @@ impl Update {
             | UpdateKind::GuestMessage(m) => Some(m.chat.id),
             UpdateKind::CallbackQuery(q) => q.message.as_ref().map(|m| m.chat.id),
             UpdateKind::StoppedMessageGeneration(s) => Some(s.chat.id),
+            UpdateKind::WidgetQuery(q) => q.chat.as_ref().map(|c| c.id),
             _ => None,
         }
     }
@@ -126,6 +134,8 @@ impl Update {
             UpdateKind::PreCheckoutQuery(q) => Some(&q.from),
             UpdateKind::PollAnswer(a) => a.user.as_ref(),
             UpdateKind::Subscription(s) => Some(&s.user),
+            UpdateKind::WidgetQuery(q) => Some(&q.from),
+            UpdateKind::SharedWidgetQuery(q) => Some(&q.from),
             _ => None,
         }
     }

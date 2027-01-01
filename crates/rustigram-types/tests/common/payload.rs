@@ -305,7 +305,8 @@ dispatch! {
         ReactionCount, ReactionType, RefundedPayment, ReplyKeyboardMarkup,
         ReplyKeyboardRemove, ReplyParameters, RevenueWithdrawalState, RichBlock,
         RichBlockCaption, RichBlockListItem, RichBlockTableCell, RichMessage,
-        RichMessageButton, RichText, SentGuestMessage, SentWebAppMessage, SharedUser, ShippingAddress, ShippingOption,
+        RichMessageButton, RichText, SentGuestMessage, SentWebAppMessage, SharedUser,
+        SharedWidgetQuery, ShippingAddress, ShippingOption,
         ShippingQuery, StarAmount, StarTransaction, StarTransactions, Sticker, StickerSet,
         Story, StoryArea, StoryAreaType, SuccessfulPayment,
         SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined,
@@ -317,8 +318,8 @@ dispatch! {
         UniqueGiftInfo, UniqueGiftModel, UniqueGiftSymbol, Update, User, UserChatBoosts,
         UserProfileAudios, UserProfilePhotos, UserRating, UsersShared, Venue, Video,
         VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled, VideoChatStarted,
-        VideoNote, VideoQuality, Voice, WebAppData, WebAppInfo, WebhookInfo,
-        WriteAccessAllowed,
+        VideoNote, VideoQuality, Voice, WebAppData, WebAppInfo, WebhookInfo, Widget,
+        WidgetQuery, WidgetQueryType, WidgetQueryWallet, WriteAccessAllowed,
     ],
     // Spec types that Rust models as inline variants of their parent enum.
     // Round-tripping through the parent is the stronger check: it proves the
@@ -509,6 +510,9 @@ dispatch! {
         TransactionPartnerTelegramAds => TransactionPartner,
         TransactionPartnerTelegramApi => TransactionPartner,
         TransactionPartnerUser => TransactionPartner,
+        WidgetQueryTypeData => WidgetQueryType,
+        WidgetQueryTypeSentTransaction => WidgetQueryType,
+        WidgetQueryTypeSignData => WidgetQueryType,
     ],
 }
 

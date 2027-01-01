@@ -22,6 +22,7 @@ use rustigram_types::message::{Message, MessageEntity, MessageEntityKind, Messag
 use rustigram_types::payments::PaidMedia;
 use rustigram_types::rich_message::{RichBlock, RichText, RichTextNode};
 use rustigram_types::share_theme::{ChatShareTheme, EmojiType};
+use rustigram_types::widget::WidgetQueryType;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -140,6 +141,7 @@ fn an_unknown_object_is_sent_back_unchanged() {
         ("BackgroundFill", resend::<BackgroundFill>(&sent)),
         ("ChatShareTheme", resend::<ChatShareTheme>(&sent)),
         ("EmojiType", resend::<EmojiType>(&sent)),
+        ("WidgetQueryType", resend::<WidgetQueryType>(&sent)),
     ] {
         assert_eq!(resent, sent.to_string(), "{name} changed the object");
     }
@@ -319,6 +321,10 @@ fn a_known_kind_that_cannot_be_decoded_is_not_unknown() {
         (
             error::<EmojiType>(json!({ "type": "custom_emoji" })),
             "missing field `custom_emoji_id`",
+        ),
+        (
+            error::<WidgetQueryType>(json!({ "type": "sent_transaction", "msg_hash": "h" })),
+            "missing field `wallet`",
         ),
     ] {
         assert!(why.contains(expected), "expected `{expected}` in: {why}");

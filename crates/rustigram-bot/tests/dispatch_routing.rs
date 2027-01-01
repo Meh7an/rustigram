@@ -469,6 +469,20 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
             StoppedMessageGeneration,
             json!({ "chat": chat_json, "draft_id": 7 })
         ),
+        kind!(
+            WidgetQuery,
+            json!({
+                "id": "1", "from": from, "chat_instance": "c",
+                "type": { "type": "data" }, "data": "d"
+            })
+        ),
+        kind!(
+            SharedWidgetQuery,
+            json!({
+                "id": "1", "from": from, "type": { "type": "data" },
+                "data": "d", "widget_id": "w"
+            })
+        ),
     ]
 }
 

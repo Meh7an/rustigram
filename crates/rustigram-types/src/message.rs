@@ -35,6 +35,7 @@ use crate::user::User;
 use crate::video_chat::{
     VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled, VideoChatStarted,
 };
+use crate::widget::Widget;
 
 /// A Telegram message.
 ///
@@ -240,8 +241,12 @@ pub struct Message {
     /// Voice note attached to the message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice: Option<Voice>,
+    /// HTML widget in the message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub widget: Option<Widget>,
 
-    /// Caption for the animation, audio, document, paid media, photo, video or voice.
+    /// Caption for the animation, audio, document, live photo, paid media, photo,
+    /// video, voice or widget.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<String>,
 
@@ -249,7 +254,7 @@ pub struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption_entities: Option<Vec<MessageEntity>>,
 
-    /// `true` if the caption must be shown above the message media.
+    /// `true` if the caption must be shown above the message media or the widget.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub show_caption_above_media: Option<bool>,
 
@@ -1142,6 +1147,9 @@ pub struct ExternalReplyInfo {
     /// Voice note in the original message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice: Option<Voice>,
+    /// HTML widget in the original message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub widget: Option<Widget>,
     /// `true` if the media is covered by a spoiler animation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub has_media_spoiler: Option<bool>,

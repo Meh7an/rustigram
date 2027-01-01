@@ -1,23 +1,4 @@
 {
-  "M5.1": {
-    "about": "Receive widgets and their queries",
-    "types": [
-      "SharedWidgetQuery",
-      "Widget",
-      "WidgetQuery",
-      "WidgetQueryType",
-      "WidgetQueryTypeData",
-      "WidgetQueryTypeSentTransaction",
-      "WidgetQueryTypeSignData",
-      "WidgetQueryWallet"
-    ],
-    "fields": [
-      "ExternalReplyInfo.widget",
-      "Message.widget",
-      "Update.shared_widget_query",
-      "Update.widget_query"
-    ]
-  },
   "M5.2": {
     "about": "Send, edit and answer widgets",
     "types": [

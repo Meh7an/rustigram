@@ -7,6 +7,7 @@ use rustigram_types::message::Message;
 use rustigram_types::update::CallbackQuery;
 use rustigram_types::update::{MessageGenerationStopped, Update, UpdateKind};
 use rustigram_types::user::ChatId;
+use rustigram_types::widget::{SharedWidgetQuery, WidgetQuery, WidgetQueryType};
 
 use crate::error::BotResult;
 
@@ -97,6 +98,9 @@ impl Context {
     /// [`callback_query_mode`](rustigram_api::methods::SetMySettings::callback_query_mode)
     /// set to `Auto` or `Inline`, buttons on the bot's own messages can send such
     /// queries too. [`Context::reply_ephemeral`] works without a chat.
+    ///
+    /// Also `None` for a query from a widget in an inline message, and for every
+    /// [`SharedWidgetQuery`].
     #[must_use]
     pub fn chat_id(&self) -> Option<ChatId> {
         self.update.chat_id().map(ChatId::Id)
@@ -155,6 +159,68 @@ impl Context {
         }
     }
 
+    /// Returns the [`WidgetQuery`] if a widget in one of the bot's messages sent one.
+    ///
+    /// The query can hold a signature or a transaction of the user's TON wallet.
+    /// **rustigram does not verify either of them**, and a bot that trusts them
+    /// unchecked can lose money. [`WidgetQueryType`] lists what to check.
+    ///
+    /// ```rust,no_run
+    /// use rustigram_bot::{BotResult, Context};
+    /// use rustigram_types::widget::WidgetQueryType;
+    ///
+    /// // .on(filters::widget_query(), handler_fn(on_query))
+    /// async fn on_query(ctx: Context) -> BotResult<()> {
+    ///     let Some(query) = ctx.widget_query() else {
+    ///         return Ok(());
+    ///     };
+    ///     match &query.kind {
+    ///         WidgetQueryType::Data(_) => println!("pressed {}", query.data),
+    ///         WidgetQueryType::SentTransaction(sent) => {
+    ///             // Not a payment yet: look it up in the TON blockchain first.
+    ///             println!("check transaction {}", sent.msg_hash);
+    ///         }
+    ///         _ => {}
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn widget_query(&self) -> Option<&WidgetQuery> {
+        match &self.update.kind {
+            UpdateKind::WidgetQuery(q) => Some(q),
+            _ => None,
+        }
+    }
+
+    /// Returns the [`SharedWidgetQuery`] if a shared widget in a forwarded message
+    /// sent one.
+    ///
+    /// Signatures and transactions in it are not verified either, as described for
+    /// [`Context::widget_query`].
+    #[must_use]
+    pub fn shared_widget_query(&self) -> Option<&SharedWidgetQuery> {
+        match &self.update.kind {
+            UpdateKind::SharedWidgetQuery(q) => Some(q),
+            _ => None,
+        }
+    }
+
+    /// Returns the data a widget sent to the bot, whether the widget is shared or not.
+    ///
+    /// `None` for a signature, a transaction and any type of query added later. They
+    /// have a `data` field too, but it must not pass for a plain button press. Read it
+    /// from [`Context::widget_query`] or [`Context::shared_widget_query`].
+    #[must_use]
+    pub fn widget_data(&self) -> Option<&str> {
+        let (kind, data) = match &self.update.kind {
+            UpdateKind::WidgetQuery(q) => (&q.kind, &q.data),
+            UpdateKind::SharedWidgetQuery(q) => (&q.kind, &q.data),
+            _ => return None,
+        };
+        matches!(kind, WidgetQueryType::Data(_)).then_some(data.as_str())
+    }
+
     /// Returns the effective text of the message — [`Message::text`] if present,
     /// falling back to [`Message::caption`].
     #[must_use]
@@ -195,14 +261,16 @@ impl Context {
     /// `reply_to_message_id` to the incoming message.
     ///
     /// When a user stopped a draft there is no message to reply to, so the text
-    /// goes to the topic the draft was in.
+    /// goes to the topic the draft was in. After a query from a widget, it replies
+    /// to the message with the widget. That does not answer the query itself.
     ///
     /// Returns `None` when the update has no associated chat.
     pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
         let chat_id = self.chat_id()?;
         let mut builder = self.bot.send_message(chat_id, text);
-        if let Some(msg) = self.message() {
-            builder = builder.reply_to(msg.message_id);
+        let widget_message = self.widget_query().and_then(|q| q.message_id);
+        if let Some(id) = self.message().map(|m| m.message_id).or(widget_message) {
+            builder = builder.reply_to(id);
         }
         let stopped = self.stopped_message_generation();
         if let Some(thread_id) = stopped.and_then(|s| s.message_thread_id) {

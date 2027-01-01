@@ -163,6 +163,24 @@ impl Filter for StoppedMessageGenerationFilter {
     }
 }
 
+/// Passes only for [`WidgetQuery`](rustigram_types::update::UpdateKind::WidgetQuery) updates.
+#[derive(Clone, Copy)]
+pub struct WidgetQueryFilter;
+impl Filter for WidgetQueryFilter {
+    fn check(&self, ctx: &Context) -> bool {
+        ctx.widget_query().is_some()
+    }
+}
+
+/// Passes only for [`SharedWidgetQuery`](rustigram_types::update::UpdateKind::SharedWidgetQuery) updates.
+#[derive(Clone, Copy)]
+pub struct SharedWidgetQueryFilter;
+impl Filter for SharedWidgetQueryFilter {
+    fn check(&self, ctx: &Context) -> bool {
+        ctx.shared_widget_query().is_some()
+    }
+}
+
 #[derive(Clone)]
 /// Passes when the message is a bot command matching `command`.
 ///
@@ -272,6 +290,51 @@ impl Filter for CallbackDataPrefixFilter {
     }
 }
 
+/// Passes when a widget sent exactly `data`.
+///
+/// Reads [`Context::widget_data`], so a signature or a transaction never passes.
+#[derive(Clone)]
+pub struct WidgetDataFilter {
+    data: String,
+}
+
+impl WidgetDataFilter {
+    /// Creates a new filter matching the widget data `data`.
+    pub fn new(data: impl Into<String>) -> Self {
+        Self { data: data.into() }
+    }
+}
+
+impl Filter for WidgetDataFilter {
+    fn check(&self, ctx: &Context) -> bool {
+        ctx.widget_data().is_some_and(|d| d == self.data)
+    }
+}
+
+/// Passes when a widget sent data that starts with `prefix`.
+///
+/// Reads [`Context::widget_data`], so a signature or a transaction never passes.
+#[derive(Clone)]
+pub struct WidgetDataPrefixFilter {
+    prefix: String,
+}
+
+impl WidgetDataPrefixFilter {
+    /// Creates a new filter matching widget data starting with `prefix`.
+    pub fn new(prefix: impl Into<String>) -> Self {
+        Self {
+            prefix: prefix.into(),
+        }
+    }
+}
+
+impl Filter for WidgetDataPrefixFilter {
+    fn check(&self, ctx: &Context) -> bool {
+        ctx.widget_data()
+            .is_some_and(|d| d.starts_with(self.prefix.as_str()))
+    }
+}
+
 #[derive(Clone, Copy)]
 /// Passes only for messages in private chats.
 pub struct PrivateChatFilter;
@@ -375,6 +438,22 @@ pub mod filters {
     pub fn stopped_message_generation() -> StoppedMessageGenerationFilter {
         StoppedMessageGenerationFilter
     }
+    /// Passes for any query from a widget in a message sent by the bot or via the bot.
+    ///
+    /// That includes signatures and transactions, which rustigram does not verify.
+    /// [`WidgetQueryType`](rustigram_types::widget::WidgetQueryType) lists what to
+    /// check.
+    pub fn widget_query() -> WidgetQueryFilter {
+        WidgetQueryFilter
+    }
+    /// Passes for any query from a forwarded message with a shared widget.
+    ///
+    /// That includes signatures and transactions, which rustigram does not verify.
+    /// [`WidgetQueryType`](rustigram_types::widget::WidgetQueryType) lists what to
+    /// check.
+    pub fn shared_widget_query() -> SharedWidgetQueryFilter {
+        SharedWidgetQueryFilter
+    }
     /// Passes when the message is the given bot command (case-insensitive).
     pub fn command(cmd: impl Into<String>) -> CommandFilter {
         CommandFilter::new(cmd)
@@ -394,6 +473,18 @@ pub mod filters {
     /// Passes when the callback query data starts with `prefix`.
     pub fn callback_data_prefix(prefix: impl Into<String>) -> CallbackDataPrefixFilter {
         CallbackDataPrefixFilter::new(prefix)
+    }
+    /// Passes when a widget, shared or not, sent exactly `data`.
+    ///
+    /// Never passes for a signature or a transaction, even with the same data.
+    pub fn widget_data(data: impl Into<String>) -> WidgetDataFilter {
+        WidgetDataFilter::new(data)
+    }
+    /// Passes when a widget, shared or not, sent data that starts with `prefix`.
+    ///
+    /// Never passes for a signature or a transaction, even with the same data.
+    pub fn widget_data_prefix(prefix: impl Into<String>) -> WidgetDataPrefixFilter {
+        WidgetDataPrefixFilter::new(prefix)
     }
     /// Passes for messages in private chats.
     pub fn private() -> PrivateChatFilter {

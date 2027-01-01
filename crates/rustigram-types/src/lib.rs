@@ -42,6 +42,7 @@
 //! | [`giveaway`] | [`giveaway::Giveaway`] and the three giveaway service messages |
 //! | [`reaction`] | Re-exports [`message::ReactionType`] |
 //! | [`webhook`] | [`webhook::WebhookInfo`] |
+//! | [`widget`] | [`widget::Widget`], [`widget::WidgetQuery`], [`widget::SharedWidgetQuery`], [`widget::WidgetQueryType`] |
 //! | [`unknown`] | [`unknown::UnknownKind`], kept for kinds added by a newer Bot API |
 #![warn(missing_docs)]
 
@@ -110,6 +111,8 @@ pub mod user;
 pub mod video_chat;
 /// Webhook info types.
 pub mod webhook;
+/// HTML widgets and the queries they send.
+pub mod widget;
 
 pub use background::{
     BackgroundFill, BackgroundFillFreeformGradient, BackgroundFillGradient, BackgroundFillSolid,
@@ -258,3 +261,7 @@ pub use video_chat::{
     VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled, VideoChatStarted,
 };
 pub use webhook::WebhookInfo;
+pub use widget::{
+    SharedWidgetQuery, Widget, WidgetQuery, WidgetQueryType, WidgetQueryTypeData,
+    WidgetQueryTypeSentTransaction, WidgetQueryTypeSignData, WidgetQueryWallet,
+};

@@ -34,6 +34,7 @@ use rustigram_types::rich_message::{InputRichBlock, RichBlock};
 use rustigram_types::share_theme::{ChatShareTheme, EmojiType};
 use rustigram_types::story::InputStoryContent;
 use rustigram_types::user::BotCommandScope;
+use rustigram_types::widget::WidgetQueryType;
 
 /// Attempts to deserialize `json` as `T` and reports only whether serde
 /// recognised the discriminant.
@@ -109,6 +110,7 @@ const TAGGED: &[(&str, &str, TryTag)] = &[
         probe::<rustigram_types::story::StoryAreaType>,
     ),
     ("TransactionPartner", "type", probe::<TransactionPartner>),
+    ("WidgetQueryType", "type", probe::<WidgetQueryType>),
 ];
 
 /// The three unions modelled as untagged enums. They carry no discriminant to
