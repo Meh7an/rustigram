@@ -55,6 +55,8 @@ pub mod stories;
 pub mod updates;
 /// User and chat verification methods.
 pub mod verification;
+/// Widget sending, answering and editing methods.
+pub mod widgets;
 
 pub use bot_settings::*;
 pub use business::*;
@@ -74,3 +76,4 @@ pub use stickers::*;
 pub use stories::*;
 pub use updates::*;
 pub use verification::*;
+pub use widgets::*;

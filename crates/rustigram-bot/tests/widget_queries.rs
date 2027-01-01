@@ -10,6 +10,8 @@
 mod dispatch_support;
 
 use dispatch_support::{client, next_report, reporting, reports, sent_for, text_update};
+use rustigram_api::Error;
+use rustigram_bot::error::BotError;
 use rustigram_bot::filter::{filters, Filter};
 use rustigram_bot::{Context, Dispatcher};
 use rustigram_types::update::Update;
@@ -18,6 +20,8 @@ use rustigram_types::widget::WidgetQueryType;
 use serde_json::{json, Value};
 
 const DATA: &str = "buy:42";
+
+const QUERY_ID: &str = "query";
 
 /// A type no Bot API version has, so these tests outlive the next one.
 const INVENTED: &str = "kind_no_bot_api_version_has";
@@ -51,7 +55,7 @@ fn wallet() -> Value {
 
 fn update(name: &str, kind: &Value, rest: Value) -> Update {
     let mut query = json!({
-        "id": "1",
+        "id": QUERY_ID,
         "from": { "id": 7, "is_bot": false, "first_name": "Test" },
         "type": kind,
         "data": DATA,
@@ -216,4 +220,52 @@ async fn a_reply_quotes_the_message_with_the_widget() {
         "reply_parameters": { "message_id": 5 },
     });
     assert_eq!(sent, ("sendMessage".to_owned(), body));
+}
+
+// ─── Answering ───────────────────────────────────────────────────────────────
+
+/// One helper answers every kind of query, wherever the widget is.
+///
+/// The widget waits for the answer by the ID of the query. A query has other IDs next
+/// to it, and with one of those the answer would never arrive.
+#[tokio::test]
+async fn an_answer_goes_to_the_query_that_was_sent() {
+    for from in [from_message, from_inline_message, from_forwarded_message] {
+        for kind in [plain(), signature(), transaction(), invented()] {
+            let sent = sent_for(from(&kind), |ctx| {
+                ctx.answer_widget_query().expect("it is a widget query")
+            })
+            .await;
+            let body = json!({ "widget_query_id": QUERY_ID });
+            assert_eq!(sent, ("answerWidgetQuery".to_owned(), body), "{kind}");
+        }
+    }
+
+    let (_, body) = sent_for(from_message(&plain()), |ctx| {
+        ctx.answer_widget_query()
+            .expect("it is a widget query")
+            .data("43 left")
+    })
+    .await;
+    assert_eq!(
+        body,
+        json!({ "widget_query_id": QUERY_ID, "data": "43 left" })
+    );
+}
+
+/// Outside a widget query there is nothing to answer, and the error says why.
+#[test]
+fn an_answer_outside_a_widget_query_is_an_error() {
+    let error = context(text_update(DATA))
+        .answer_widget_query()
+        .err()
+        .expect("a text message is not a widget query");
+    assert!(
+        matches!(error, BotError::Api(Error::MissingParam(_))),
+        "got {error:?}"
+    );
+    assert!(
+        error.to_string().contains("not a query from a widget"),
+        "{error}"
+    );
 }

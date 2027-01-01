@@ -943,6 +943,10 @@ pub enum InputMessageContent {
     Contact(InputContactMessageContent),
     /// An invoice.
     Invoice(InputInvoiceMessageContent),
+    /// A new HTML widget. Telegram does not accept it in production yet.
+    Widget(crate::widget::InputWidgetMessageContent),
+    /// An existing shared widget. Telegram does not accept it in production yet.
+    SharedWidget(crate::widget::InputSharedWidgetMessageContent),
 }
 
 from_variants!(InputMessageContent {
@@ -952,6 +956,8 @@ from_variants!(InputMessageContent {
     Location(InputLocationMessageContent),
     Contact(InputContactMessageContent),
     Invoice(InputInvoiceMessageContent),
+    Widget(crate::widget::InputWidgetMessageContent),
+    SharedWidget(crate::widget::InputSharedWidgetMessageContent),
 });
 
 /// A text message to send as an inline query result.

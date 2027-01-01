@@ -76,6 +76,7 @@ async fn call_group_00(client: &BotClient) {
     let _ = client.answer_pre_checkout_query("x", true).await;
     let _ = client.answer_shipping_query("x", true).await;
     let _ = client.answer_web_app_query("x", fixtures::inline_result()).await;
+    let _ = client.answer_widget_query("x").await;
     let _ = client.approve_chat_join_request(1_i64, 1_i64).await;
     let _ = client.approve_suggested_post(1_i64, 1_i64).await;
     let _ = client.ban_chat_member(1_i64, 1_i64).await;
@@ -135,6 +136,7 @@ async fn call_group_03(client: &BotClient) {
     let _ = client.edit_inline_message_reply_markup("x").await;
     let _ = client.edit_inline_message_rich_text("x", fixtures::rich_message()).await;
     let _ = client.edit_inline_message_text("x", "x").await;
+    let _ = client.edit_inline_message_widget_data("x").await;
     let _ = client.edit_message_caption(1_i64, 1_i64).await;
     let _ = client.edit_message_checklist("x", 1_i64, 1_i64, fixtures::checklist()).await;
     let _ = client.edit_message_live_location(1_i64, 1_i64, 1.0_f64, 1.0_f64).await;
@@ -142,6 +144,8 @@ async fn call_group_03(client: &BotClient) {
     let _ = client.edit_message_reply_markup(1_i64, 1_i64).await;
     let _ = client.edit_message_rich_text(1_i64, 1_i64, fixtures::rich_message()).await;
     let _ = client.edit_message_text(1_i64, 1_i64, "x").await;
+    let _ = client.edit_message_widget_data(1_i64, 1_i64).await;
+    let _ = client.edit_shared_widget_data("x", "x").await;
     let _ = client.edit_story("x", 1_i64, fixtures::story_content()).await;
     let _ = client.edit_user_star_subscription(1_i64, "x", true).await;
     let _ = client.export_chat_invite_link(1_i64).await;
@@ -245,6 +249,7 @@ async fn call_group_08(client: &BotClient) {
     let _ = client.send_poll(1_i64, "x", vec![fixtures::poll_option()]).await;
     let _ = client.send_rich_message(1_i64, fixtures::rich_message()).await;
     let _ = client.send_rich_message_draft(1_i64, 1_i64, fixtures::rich_message()).await;
+    let _ = client.send_shared_widget(1_i64, "x").await;
     let _ = client.send_sticker(1_i64, fixtures::input_file()).await;
     let _ = client.send_venue(1_i64, 1.0_f64, 1.0_f64, "x", "x").await;
     let _ = client.send_video(1_i64, fixtures::input_file()).await;
@@ -254,6 +259,7 @@ async fn call_group_08(client: &BotClient) {
 #[rustfmt::skip]
 async fn call_group_09(client: &BotClient) {
     let _ = client.send_voice(1_i64, fixtures::input_file()).await;
+    let _ = client.send_widget(1_i64, "x").await;
     let _ = client.set_business_account_bio("x", None).await;
     let _ = client.set_business_account_gift_settings("x", true, Default::default()).await;
     let _ = client.set_business_account_name("x", "x", None).await;

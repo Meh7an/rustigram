@@ -52,14 +52,14 @@ pub enum EditTarget {
 }
 
 impl EditTarget {
-    fn chat(chat_id: impl Into<ChatId>, message_id: i64) -> Self {
+    pub(super) fn chat(chat_id: impl Into<ChatId>, message_id: i64) -> Self {
         Self::Chat {
             chat_id: chat_id.into(),
             message_id,
         }
     }
 
-    fn inline(inline_message_id: impl Into<String>) -> Self {
+    pub(super) fn inline(inline_message_id: impl Into<String>) -> Self {
         Self::Inline {
             inline_message_id: inline_message_id.into(),
         }

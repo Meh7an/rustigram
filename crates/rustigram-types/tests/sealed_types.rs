@@ -94,6 +94,31 @@ fn every_rich_button() -> Vec<(&'static str, RichMessageButton)> {
     ]
 }
 
+/// Every field, each with a value of its own, so that two swapped setters show up.
+fn widget_content() -> InputWidgetMessageContent {
+    InputWidgetMessageContent::new("<b>1</b>")
+        .width(300)
+        .height(200)
+        .public_data("for everyone")
+        .chat_data("for this chat")
+        .caption("A widget")
+        .parse_mode(ParseMode::HTML)
+        .caption_entities(vec![MessageEntity::new(MessageEntityKind::Bold, 0, 1)])
+        .show_caption_above_media(true)
+        .allow_queries(true)
+        .is_shared(true)
+}
+
+/// [`widget_content`], for a widget that already exists.
+fn shared_widget_content() -> InputSharedWidgetMessageContent {
+    InputSharedWidgetMessageContent::new("widget-1")
+        .chat_data("for this chat")
+        .caption("A widget")
+        .parse_mode(ParseMode::HTML)
+        .caption_entities(vec![MessageEntity::new(MessageEntityKind::Bold, 0, 1)])
+        .show_caption_above_media(true)
+}
+
 /// Every sealed type that users build, with all of its fields set.
 ///
 /// A type has several values where one cannot hold every field: a button has
@@ -208,6 +233,11 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
                     .caption("c"),
             )],
         ),
+        (
+            "InputSharedWidgetMessageContent",
+            vec![encoded(shared_widget_content())],
+        ),
+        ("InputWidgetMessageContent", vec![encoded(widget_content())]),
         (
             "Location",
             vec![encoded(
@@ -450,6 +480,15 @@ fn a_type_built_with_required_values_only_sends_only_those() {
     );
 
     assert_eq!(
+        encoded(InputWidgetMessageContent::new("x")),
+        json!({ "html": "x" })
+    );
+    assert_eq!(
+        encoded(InputSharedWidgetMessageContent::new("w")),
+        json!({ "widget_id": "w" })
+    );
+
+    assert_eq!(
         encoded(Location::new(41.0, 29.0)),
         json!({ "latitude": 41.0, "longitude": 29.0 })
     );
@@ -461,6 +500,54 @@ fn a_type_built_with_required_values_only_sends_only_those() {
         encoded(ReplyKeyboardMarkup::new()),
         json!({ "keyboard": [] })
     );
+}
+
+/// A widget in an inline result says what the caller set, each under its own name.
+///
+/// Three of the fields are switches, which all encode as `true`, so each of them is
+/// also set alone.
+#[test]
+fn a_widget_in_an_inline_result_is_sent_as_it_was_built() {
+    let bold = json!([{ "type": "bold", "offset": 0, "length": 1 }]);
+    assert_eq!(
+        encoded(InputMessageContent::from(widget_content())),
+        json!({
+            "html": "<b>1</b>",
+            "width": 300,
+            "height": 200,
+            "public_data": "for everyone",
+            "chat_data": "for this chat",
+            "caption": "A widget",
+            "parse_mode": "HTML",
+            "caption_entities": bold,
+            "show_caption_above_media": true,
+            "allow_queries": true,
+            "is_shared": true,
+        })
+    );
+    assert_eq!(
+        encoded(InputMessageContent::from(shared_widget_content())),
+        json!({
+            "widget_id": "widget-1",
+            "chat_data": "for this chat",
+            "caption": "A widget",
+            "parse_mode": "HTML",
+            "caption_entities": bold,
+            "show_caption_above_media": true,
+        })
+    );
+
+    let widget = || InputWidgetMessageContent::new("x");
+    for (switch, content) in [
+        (
+            "show_caption_above_media",
+            widget().show_caption_above_media(true),
+        ),
+        ("allow_queries", widget().allow_queries(true)),
+        ("is_shared", widget().is_shared(true)),
+    ] {
+        assert_eq!(encoded(content), json!({ "html": "x", switch: true }));
+    }
 }
 
 /// Every button constructor sets one action, and the one it is named after.

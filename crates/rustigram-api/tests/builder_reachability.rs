@@ -301,6 +301,7 @@ fn every_declared_parameter_is_reachable() {
         include_str!("../src/methods/games.rs"),
         include_str!("../src/methods/stories.rs"),
         include_str!("../src/methods/forum.rs"),
+        include_str!("../src/methods/widgets.rs"),
     ] {
         sources.push('\n');
         sources.push_str(extra);

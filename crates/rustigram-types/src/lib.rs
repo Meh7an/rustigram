@@ -111,7 +111,7 @@ pub mod user;
 pub mod video_chat;
 /// Webhook info types.
 pub mod webhook;
-/// HTML widgets and the queries they send.
+/// HTML widgets, the queries they send, and the widgets of inline results.
 pub mod widget;
 
 pub use background::{
@@ -262,6 +262,7 @@ pub use video_chat::{
 };
 pub use webhook::WebhookInfo;
 pub use widget::{
-    SharedWidgetQuery, Widget, WidgetQuery, WidgetQueryType, WidgetQueryTypeData,
-    WidgetQueryTypeSentTransaction, WidgetQueryTypeSignData, WidgetQueryWallet,
+    InputSharedWidgetMessageContent, InputWidgetMessageContent, SharedWidgetQuery, Widget,
+    WidgetQuery, WidgetQueryType, WidgetQueryTypeData, WidgetQueryTypeSentTransaction,
+    WidgetQueryTypeSignData, WidgetQueryWallet,
 };

@@ -79,6 +79,18 @@ const INPUT_MESSAGE_CONTENT_CASES: &[(&str, &str)] = &[
         r#"{"title":"T","description":"D","payload":"p","currency":"XTR",
             "prices":[{"label":"l","amount":1}]}"#,
     ),
+    // Both widgets with every field they share, and the new one with all of its own.
+    (
+        "Widget",
+        r#"{"html":"<b>1</b>","width":300,"height":200,"public_data":"p","allow_queries":true,
+            "is_shared":true,"chat_data":"d","caption":"c","parse_mode":"HTML",
+            "caption_entities":[],"show_caption_above_media":true}"#,
+    ),
+    (
+        "SharedWidget",
+        r#"{"widget_id":"w","chat_data":"d","caption":"c","parse_mode":"HTML",
+            "caption_entities":[],"show_caption_above_media":true}"#,
+    ),
 ];
 
 /// The venue case in detail: the fields that used to be lost must survive.

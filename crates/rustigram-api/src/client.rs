@@ -26,6 +26,7 @@ use crate::methods::stickers::*;
 use crate::methods::stories::*;
 use crate::methods::updates::*;
 use crate::methods::verification::*;
+use crate::methods::widgets::*;
 use crate::multipart::{check_attachments, form_with_files, Attachments};
 
 // ─── Wire-format API response ─────────────────────────────────────────────────
@@ -907,6 +908,63 @@ impl BotClient {
         callback_query_id: impl Into<String>,
     ) -> AnswerCallbackQuery {
         AnswerCallbackQuery::new(self.clone(), callback_query_id)
+    }
+
+    // ── Widgets ───────────────────────────────────────────────────────────────
+
+    /// Calls `sendWidget` — sends a message with an HTML widget (Bot API 10.4).
+    ///
+    /// In production only to private chats: see [`SendWidget`] for this and the other
+    /// limits.
+    pub fn send_widget(
+        &self,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
+        html: impl Into<String>,
+    ) -> SendWidget {
+        SendWidget::new(self.clone(), chat_id, html)
+    }
+    /// Calls `sendSharedWidget` — sends a shared widget again (Bot API 10.4).
+    pub fn send_shared_widget(
+        &self,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
+        widget_id: impl Into<String>,
+    ) -> SendSharedWidget {
+        SendSharedWidget::new(self.clone(), chat_id, widget_id)
+    }
+    /// Calls `answerWidgetQuery` — answers a query from a widget within 15 seconds
+    /// (Bot API 10.4).
+    ///
+    /// Takes the `id` of a [`WidgetQuery`](rustigram_types::widget::WidgetQuery) or a
+    /// [`SharedWidgetQuery`](rustigram_types::widget::SharedWidgetQuery).
+    pub fn answer_widget_query(&self, widget_query_id: impl Into<String>) -> AnswerWidgetQuery {
+        AnswerWidgetQuery::new(self.clone(), widget_query_id)
+    }
+    /// Calls `editMessageWidgetData` — changes the data of the widget in a message
+    /// (Bot API 10.4).
+    pub fn edit_message_widget_data(
+        &self,
+        chat_id: impl Into<rustigram_types::user::ChatId>,
+        message_id: i64,
+    ) -> EditMessageWidgetData {
+        EditMessageWidgetData::in_chat(self.clone(), chat_id, message_id)
+    }
+    /// Calls `editMessageWidgetData` for an inline message sent via inline mode.
+    pub fn edit_inline_message_widget_data(
+        &self,
+        inline_message_id: impl Into<String>,
+    ) -> EditMessageWidgetData {
+        EditMessageWidgetData::inline(self.clone(), inline_message_id)
+    }
+    /// Calls `editSharedWidgetData` — changes the public data of a shared widget, at
+    /// most once per second (Bot API 10.4).
+    ///
+    /// An empty string removes the data.
+    pub fn edit_shared_widget_data(
+        &self,
+        widget_id: impl Into<String>,
+        public_data: impl Into<String>,
+    ) -> EditSharedWidgetData {
+        EditSharedWidgetData::new(self.clone(), widget_id, public_data)
     }
 
     // ── Editing ───────────────────────────────────────────────────────────────

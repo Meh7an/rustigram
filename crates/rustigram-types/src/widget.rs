@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::chat::Chat;
+use crate::message::{MessageEntity, ParseMode};
 use crate::ton::TonWalletCard;
 use crate::unknown::{deserialize_by_type, UnknownKind};
 use crate::user::User;
@@ -30,6 +31,228 @@ pub struct Widget {
     /// Data that belongs to this message alone.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_data: Option<String>,
+}
+
+/// A new HTML widget to send as the result of an inline query.
+///
+/// Telegram does not accept widgets in inline mode in production yet, only on the
+/// test server.
+///
+/// `#[non_exhaustive]`: build one with [`InputWidgetMessageContent::new`] and the
+/// setters, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InputWidgetMessageContent {
+    /// HTML code of the widget, 1-32768 bytes, and at most 4096 bytes when
+    /// compressed by zlib with the maximum compression level.
+    pub html: String,
+    /// Width in logical pixels; absent if the widget takes the whole width of the
+    /// message bubble. The app keeps it between 200 and the width of the bubble.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    /// Height in logical pixels; absent if the height is not fixed. The app keeps
+    /// it between 50 and 600.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    /// Data that is available wherever the widget is shown, 0-1024 bytes. It is the
+    /// same in all messages with a shared widget.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub public_data: Option<String>,
+    /// Data that belongs to this message alone, 0-1024 bytes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_data: Option<String>,
+    /// Caption of the widget, 0-1024 characters after entities parsing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<String>,
+    /// Parse mode for the caption.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parse_mode: Option<ParseMode>,
+    /// Special entities in the caption; alternative to `parse_mode`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption_entities: Option<Vec<MessageEntity>>,
+    /// Whether the caption is shown above the widget.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_caption_above_media: Option<bool>,
+    /// Whether the widget may send queries to the bot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allow_queries: Option<bool>,
+    /// Whether each message sent from the result creates a shared widget of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_shared: Option<bool>,
+}
+
+impl InputWidgetMessageContent {
+    /// Creates a widget from its HTML code, 1-32768 bytes, and at most 4096 bytes
+    /// when compressed by zlib with the maximum compression level.
+    #[must_use]
+    pub fn new(html: impl Into<String>) -> Self {
+        Self {
+            html: html.into(),
+            width: None,
+            height: None,
+            public_data: None,
+            chat_data: None,
+            caption: None,
+            parse_mode: None,
+            caption_entities: None,
+            show_caption_above_media: None,
+            allow_queries: None,
+            is_shared: None,
+        }
+    }
+
+    /// Sets the width in logical pixels, instead of the whole width of the bubble.
+    #[must_use]
+    pub fn width(mut self, width: u32) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    /// Fixes the height, in logical pixels.
+    #[must_use]
+    pub fn height(mut self, height: u32) -> Self {
+        self.height = Some(height);
+        self
+    }
+
+    /// Sets the data that is available wherever the widget is shown, 0-1024 bytes.
+    #[must_use]
+    pub fn public_data(mut self, data: impl Into<String>) -> Self {
+        self.public_data = Some(data.into());
+        self
+    }
+
+    /// Sets the data that belongs to the sent message alone, 0-1024 bytes.
+    #[must_use]
+    pub fn chat_data(mut self, data: impl Into<String>) -> Self {
+        self.chat_data = Some(data.into());
+        self
+    }
+
+    /// Sets the caption, 0-1024 characters after entities parsing.
+    #[must_use]
+    pub fn caption(mut self, caption: impl Into<String>) -> Self {
+        self.caption = Some(caption.into());
+        self
+    }
+
+    /// Sets the parse mode of the caption.
+    #[must_use]
+    pub fn parse_mode(mut self, mode: ParseMode) -> Self {
+        self.parse_mode = Some(mode);
+        self
+    }
+
+    /// Sets the special entities in the caption, instead of a parse mode.
+    #[must_use]
+    pub fn caption_entities(mut self, entities: Vec<MessageEntity>) -> Self {
+        self.caption_entities = Some(entities);
+        self
+    }
+
+    /// Shows the caption above the widget instead of below it.
+    #[must_use]
+    pub fn show_caption_above_media(mut self, v: bool) -> Self {
+        self.show_caption_above_media = Some(v);
+        self
+    }
+
+    /// Lets the widget send queries to the bot, which arrive as [`WidgetQuery`].
+    #[must_use]
+    pub fn allow_queries(mut self, v: bool) -> Self {
+        self.allow_queries = Some(v);
+        self
+    }
+
+    /// Creates a shared widget in each message sent from the result.
+    ///
+    /// The bot learns the identifier of such a widget only from
+    /// [`WidgetQuery::widget_id`], once the widget sends a query. To show one
+    /// widget in every message, use [`InputSharedWidgetMessageContent`].
+    #[must_use]
+    pub fn is_shared(mut self, v: bool) -> Self {
+        self.is_shared = Some(v);
+        self
+    }
+}
+
+/// An existing shared widget to send as the result of an inline query.
+///
+/// Telegram does not accept widgets in inline mode in production yet, only on the
+/// test server.
+///
+/// `#[non_exhaustive]`: build one with [`InputSharedWidgetMessageContent::new`] and
+/// the setters, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InputSharedWidgetMessageContent {
+    /// Identifier of a shared widget created by the bot.
+    pub widget_id: String,
+    /// Data that belongs to this message alone, 0-1024 bytes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_data: Option<String>,
+    /// Caption of the widget, 0-1024 characters after entities parsing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<String>,
+    /// Parse mode for the caption.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parse_mode: Option<ParseMode>,
+    /// Special entities in the caption; alternative to `parse_mode`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption_entities: Option<Vec<MessageEntity>>,
+    /// Whether the caption is shown above the widget.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_caption_above_media: Option<bool>,
+}
+
+impl InputSharedWidgetMessageContent {
+    /// Refers to a shared widget of the bot by its identifier, [`Widget::id`].
+    #[must_use]
+    pub fn new(widget_id: impl Into<String>) -> Self {
+        Self {
+            widget_id: widget_id.into(),
+            chat_data: None,
+            caption: None,
+            parse_mode: None,
+            caption_entities: None,
+            show_caption_above_media: None,
+        }
+    }
+
+    /// Sets the data that belongs to the sent message alone, 0-1024 bytes.
+    #[must_use]
+    pub fn chat_data(mut self, data: impl Into<String>) -> Self {
+        self.chat_data = Some(data.into());
+        self
+    }
+
+    /// Sets the caption, 0-1024 characters after entities parsing.
+    #[must_use]
+    pub fn caption(mut self, caption: impl Into<String>) -> Self {
+        self.caption = Some(caption.into());
+        self
+    }
+
+    /// Sets the parse mode of the caption.
+    #[must_use]
+    pub fn parse_mode(mut self, mode: ParseMode) -> Self {
+        self.parse_mode = Some(mode);
+        self
+    }
+
+    /// Sets the special entities in the caption, instead of a parse mode.
+    #[must_use]
+    pub fn caption_entities(mut self, entities: Vec<MessageEntity>) -> Self {
+        self.caption_entities = Some(entities);
+        self
+    }
+
+    /// Shows the caption above the widget instead of below it.
+    #[must_use]
+    pub fn show_caption_above_media(mut self, v: bool) -> Self {
+        self.show_caption_above_media = Some(v);
+        self
+    }
 }
 
 /// An incoming query from a widget in a message sent by the bot or via the bot.

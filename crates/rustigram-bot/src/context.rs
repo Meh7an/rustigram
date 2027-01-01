@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use rustigram_api::methods::sending::SendMessage;
+use rustigram_api::methods::widgets::AnswerWidgetQuery;
 use rustigram_api::BotClient;
 use rustigram_types::inline::InlineQuery;
 use rustigram_types::message::Message;
@@ -50,7 +51,9 @@ use crate::error::BotResult;
 /// ```
 ///
 /// After a button press, [`ctx.reply_ephemeral(text)`](Context::reply_ephemeral)
-/// sends a message that only the user who pressed the button can see.
+/// sends a message that only the user who pressed the button can see. After a query
+/// from a widget, [`ctx.answer_widget_query()`](Context::answer_widget_query) returns
+/// an answer to that widget.
 pub struct Context {
     /// The incoming update that triggered this handler.
     pub update: Arc<Update>,
@@ -167,6 +170,8 @@ impl Context {
 
     /// Returns the [`WidgetQuery`] if a widget in one of the bot's messages sent one.
     ///
+    /// Answer it within 15 seconds with [`Context::answer_widget_query`].
+    ///
     /// The query can hold a signature or a transaction of the user's TON wallet.
     /// **rustigram does not verify either of them**, and a bot that trusts them
     /// unchecked can lose money. [`WidgetQueryType`] lists what to check.
@@ -201,6 +206,8 @@ impl Context {
 
     /// Returns the [`SharedWidgetQuery`] if a shared widget in a forwarded message
     /// sent one.
+    ///
+    /// Answer it within 15 seconds with [`Context::answer_widget_query`].
     ///
     /// Signatures and transactions in it are not verified either, as described for
     /// [`Context::widget_query`].
@@ -268,7 +275,8 @@ impl Context {
     ///
     /// When a user stopped a draft there is no message to reply to, so the text
     /// goes to the topic the draft was in. After a query from a widget, it replies
-    /// to the message with the widget. That does not answer the query itself.
+    /// to the message with the widget. That does not answer the query itself, which
+    /// [`Context::answer_widget_query`] does.
     ///
     /// Returns `None` when the update has no associated chat, and when it only
     /// reports a change in one: a membership, a join request, a reaction, a boost or
@@ -345,6 +353,44 @@ impl Context {
                 "callback_query_id, because the update is not a callback query",
             ))?;
         Ok(self.bot.send_ephemeral_reply(&query.id, text))
+    }
+
+    /// Answers the query a widget sent, whether the widget is shared or not.
+    ///
+    /// **Answer every query within 15 seconds**, also one that failed or needs no
+    /// data. After that the widget gets an error. Only the widget that sent the
+    /// query receives the answer, and its data stays as it is. To change that, call
+    /// [`BotClient::edit_message_widget_data`] or
+    /// [`BotClient::edit_shared_widget_data`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::MissingParam`](rustigram_api::Error::MissingParam) if the update
+    /// is not a query from a widget.
+    ///
+    /// # Example
+    ///
+    /// ```rust,no_run
+    /// use rustigram_bot::{BotResult, Context};
+    ///
+    /// // .on(filters::widget_data("time"), handler_fn(on_time))
+    /// async fn on_time(ctx: Context) -> BotResult<()> {
+    ///     ctx.answer_widget_query()?.data("12:30").await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn answer_widget_query(&self) -> BotResult<AnswerWidgetQuery> {
+        let id = match &self.update.kind {
+            UpdateKind::WidgetQuery(q) => &q.id,
+            UpdateKind::SharedWidgetQuery(q) => &q.id,
+            _ => {
+                return Err(rustigram_api::Error::MissingParam(
+                    "widget_query_id, because the update is not a query from a widget",
+                )
+                .into())
+            }
+        };
+        Ok(self.bot.answer_widget_query(id))
     }
 
     /// Returns the Web App data from this update's message, if present.

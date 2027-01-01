@@ -33,7 +33,7 @@ The framework is split into focused crates so you can depend on only what you ne
 | `rustigram-miniapp` | Axum extractors and initData validation for Telegram Mini Apps |
 | `rustigram`         | Public facade re-exporting all sub-crates                      |
 
-**Supported Bot API version:** 10.2 (July 2026), plus the `bank_card_number` and `ton_address` message entities from 10.4
+**Supported Bot API version:** 10.5 (November 2026) on `main`, which will be released as 0.15.0. Version 0.14.0 supports 10.2 (July 2026), plus the `bank_card_number` and `ton_address` message entities from 10.4
 **Minimum Rust version:** 1.75
 
 ---
