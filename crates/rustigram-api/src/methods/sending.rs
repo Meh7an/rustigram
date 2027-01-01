@@ -3118,9 +3118,13 @@ struct SendRichMessageParams {
 }
 
 /// Builder for the [`sendRichMessage`](https://core.telegram.org/bots/api#sendrichmessage) method.
+///
+/// The media of the message can be a `file_id`, an HTTP URL, or a new file added
+/// with [`attach`](Self::attach).
 pub struct SendRichMessage {
     client: BotClient,
     params: SendRichMessageParams,
+    attachments: Attachments,
 }
 
 impl SendRichMessage {
@@ -3145,9 +3149,60 @@ impl SendRichMessage {
                 reply_parameters: None,
                 reply_markup: None,
             },
+            attachments: Attachments::new(),
         }
     }
 
+    /// Uploads a new file, which the message refers to as `attach://<name>`.
+    ///
+    /// The reference goes into the media itself, either in the `media` list of an
+    /// HTML or Markdown message, or in a block at any depth. Call this once for
+    /// each file, with a different name each time. The file must be
+    /// [`InputFile::Bytes`]. A `file_id` or URL goes into the media instead.
+    ///
+    /// If a reference has no file, or a file has no reference, the call fails
+    /// with [`Error::Serialization`](crate::Error::Serialization) and sends
+    /// nothing.
+    ///
+    /// ```rust,no_run
+    /// # async fn send(client: rustigram_api::BotClient, chat_id: i64) -> rustigram_api::Result<()> {
+    /// use rustigram_types::file::{InputFile, InputMediaDocument};
+    /// use rustigram_types::rich_message::{
+    ///     InputRichMessage, InputRichMessageMedia, InputRichMessageMediaKind,
+    /// };
+    ///
+    /// let report = InputRichMessageMedia {
+    ///     id: "report".into(),
+    ///     media: InputRichMessageMediaKind::Document(InputMediaDocument {
+    ///         media: "attach://report-file".into(),
+    ///         thumbnail: None,
+    ///         caption: None,
+    ///         parse_mode: None,
+    ///         caption_entities: None,
+    ///         disable_content_type_detection: None,
+    ///     }),
+    /// };
+    /// let message = InputRichMessage::from_markdown("# Q1\n\n![](tg://document?id=report)")
+    ///     .media(vec![report]);
+    ///
+    /// client
+    ///     .send_rich_message(chat_id, message)
+    ///     .attach(
+    ///         "report-file",
+    ///         InputFile::Bytes {
+    ///             filename: "q1.pdf".into(),
+    ///             data: std::fs::read("q1.pdf").expect("the report exists"),
+    ///             mime_type: "application/pdf".into(),
+    ///         },
+    ///     )
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
+    }
     /// Sets the business connection identifier.
     pub fn business_connection_id(mut self, id: impl Into<String>) -> Self {
         self.params.business_connection_id = Some(id.into());
@@ -3201,7 +3256,23 @@ impl SendRichMessage {
     ephemeral_setters!(params.destination);
 }
 
-impl_into_future!(SendRichMessage, Message, "sendRichMessage");
+impl IntoFuture for SendRichMessage {
+    type Output = Result<Message>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "sendRichMessage",
+                    &self.params,
+                    &self.params.rich_message,
+                    self.attachments,
+                )
+                .await
+        })
+    }
+}
 
 // ─── sendRichMessageDraft ─────────────────────────────────────────────────────
 
@@ -3222,6 +3293,9 @@ struct SendRichMessageDraftParams {
 ///
 /// Streams a partial rich message as a 30-second ephemeral preview.
 /// Once generation is complete, call [`SendRichMessage`] with the full content to persist it.
+///
+/// Telegram takes only a `file_id` for the media of a draft. A reference to a new
+/// file is an error, and nothing is sent.
 pub struct SendRichMessageDraft {
     client: BotClient,
     params: SendRichMessageDraftParams,
@@ -3270,7 +3344,23 @@ impl SendRichMessageDraft {
     }
 }
 
-impl_into_future!(SendRichMessageDraft, bool, "sendRichMessageDraft");
+impl IntoFuture for SendRichMessageDraft {
+    type Output = Result<bool>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "sendRichMessageDraft",
+                    &self.params,
+                    &self.params.rich_message,
+                    Attachments::new(),
+                )
+                .await
+        })
+    }
+}
 
 #[cfg(test)]
 mod tests {

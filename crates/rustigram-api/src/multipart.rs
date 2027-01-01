@@ -32,6 +32,9 @@ pub(crate) type Attachments = BTreeMap<String, InputFile>;
 
 /// The fields of an `InputMedia` or `InputPaidMedia` that can refer to an
 /// uploaded file.
+///
+/// Nothing else inside a rich message has a string under one of these names.
+/// [`collect_references`] relies on that.
 const MEDIA_FILE_FIELDS: [&str; 4] = ["media", "photo", "thumbnail", "cover"];
 
 /// One parameter, flattened into what a form field needs.
@@ -135,33 +138,52 @@ fn file_part(file: InputFile) -> Result<Part> {
 /// Checks that every `attach://` reference in the media has a file, and every
 /// file a reference.
 ///
-/// `media` is one item or a list of them, as the method takes it. Two items may
-/// refer to the same file.
+/// `media` is whatever holds the media: one item, a list of them, or a rich
+/// message with media deep inside its blocks. Two items may refer to the same
+/// file.
 ///
 /// # Errors
 ///
 /// [`Error::Serialization`], naming the first reference or file left over.
 pub(crate) fn check_attachments<M: Serialize>(media: &M, files: &Attachments) -> Result<()> {
     let media = serde_json::to_value(media)?;
-    let items = match &media {
-        serde_json::Value::Array(items) => items.as_slice(),
-        item => std::slice::from_ref(item),
-    };
-    let referenced: BTreeSet<&str> = items
-        .iter()
-        .flat_map(|item| MEDIA_FILE_FIELDS.iter().filter_map(|field| item.get(field)))
-        .filter_map(|file| file.as_str()?.strip_prefix("attach://"))
-        .collect();
+    let mut referenced = BTreeSet::new();
+    collect_references(&media, &mut referenced);
     let attached: BTreeSet<&str> = files.keys().map(String::as_str).collect();
 
     let problem = if let Some(name) = referenced.difference(&attached).next() {
         format!("the media refers to `attach://{name}`, but no file is attached as `{name}`")
     } else if let Some(name) = attached.difference(&referenced).next() {
-        format!("a file is attached as `{name}`, but the media has no `attach://{name}`")
+        format!("a file is attached as `{name}`, but no media refers to `attach://{name}`")
     } else {
         return Ok(());
     };
     Err(serde_json::Error::custom(problem).into())
+}
+
+/// Adds the name of every file that `value` refers to, at any depth.
+///
+/// Only the fields in [`MEDIA_FILE_FIELDS`] count. A rich message also carries
+/// text, and a text that starts with `attach://` refers to nothing.
+fn collect_references<'a>(value: &'a serde_json::Value, names: &mut BTreeSet<&'a str>) {
+    match value {
+        serde_json::Value::Array(items) => {
+            for item in items {
+                collect_references(item, names);
+            }
+        }
+        serde_json::Value::Object(fields) => {
+            for (field, value) in fields {
+                match value.as_str() {
+                    Some(file) if MEDIA_FILE_FIELDS.contains(&field.as_str()) => {
+                        names.extend(file.strip_prefix("attach://"));
+                    }
+                    _ => collect_references(value, names),
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]

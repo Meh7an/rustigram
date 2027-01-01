@@ -22,18 +22,24 @@ fn encoded(value: impl Serialize) -> Value {
     serde_json::to_value(value).expect("the value encodes")
 }
 
-/// One button per constructor, under the name of the action it sets.
-fn every_button() -> Vec<(&'static str, InlineKeyboardButton)> {
-    let login = LoginUrl {
+fn login() -> LoginUrl {
+    LoginUrl {
         url: "https://example.com".to_owned(),
         forward_text: None,
         bot_username: None,
         request_write_access: None,
-    };
-    let chosen_chat = SwitchInlineQueryChosenChat {
+    }
+}
+
+fn chosen_chat() -> SwitchInlineQueryChosenChat {
+    SwitchInlineQueryChosenChat {
         allow_user_chats: Some(true),
         ..Default::default()
-    };
+    }
+}
+
+/// One button per constructor, under the name of the action it sets.
+fn every_button() -> Vec<(&'static str, InlineKeyboardButton)> {
     vec![
         ("callback_data", InlineKeyboardButton::callback("b", "data")),
         ("url", InlineKeyboardButton::url("b", "https://example.com")),
@@ -41,7 +47,7 @@ fn every_button() -> Vec<(&'static str, InlineKeyboardButton)> {
             "web_app",
             InlineKeyboardButton::web_app("b", "https://example.com"),
         ),
-        ("login_url", InlineKeyboardButton::login_url("b", login)),
+        ("login_url", InlineKeyboardButton::login_url("b", login())),
         (
             "switch_inline_query",
             InlineKeyboardButton::switch_inline_query("b", "q"),
@@ -52,12 +58,39 @@ fn every_button() -> Vec<(&'static str, InlineKeyboardButton)> {
         ),
         (
             "switch_inline_query_chosen_chat",
-            InlineKeyboardButton::switch_inline_query_chosen_chat("b", chosen_chat),
+            InlineKeyboardButton::switch_inline_query_chosen_chat("b", chosen_chat()),
         ),
         ("copy_text", InlineKeyboardButton::copy_text("b", "copied")),
         ("callback_game", InlineKeyboardButton::callback_game("b")),
         ("pay", InlineKeyboardButton::pay("b")),
         ("disabled", InlineKeyboardButton::disabled("b")),
+    ]
+}
+
+/// [`every_button`], for the buttons of a rich message.
+fn every_rich_button() -> Vec<(&'static str, RichMessageButton)> {
+    vec![
+        ("callback_data", RichMessageButton::callback("b", "data")),
+        ("url", RichMessageButton::url("b", "https://example.com")),
+        (
+            "web_app",
+            RichMessageButton::web_app("b", "https://example.com"),
+        ),
+        ("login_url", RichMessageButton::login_url("b", login())),
+        (
+            "switch_inline_query",
+            RichMessageButton::switch_inline_query("b", "q"),
+        ),
+        (
+            "switch_inline_query_current_chat",
+            RichMessageButton::switch_inline_query_current_chat("b", "q"),
+        ),
+        (
+            "switch_inline_query_chosen_chat",
+            RichMessageButton::switch_inline_query_chosen_chat("b", chosen_chat()),
+        ),
+        ("copy_text", RichMessageButton::copy_text("b", "copied")),
+        ("disabled", RichMessageButton::disabled("b")),
     ]
 }
 
@@ -74,6 +107,8 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
     };
     let cell = json!({ "align": "left", "valign": "top" });
     let cell = serde_json::from_value(cell).expect("a table cell decodes");
+    let document = json!({ "media": "test-file-id" });
+    let document = serde_json::from_value(document).expect("a document decodes");
 
     vec![
         (
@@ -137,6 +172,24 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
             )],
         ),
         (
+            "InputRichBlockButtons",
+            vec![encoded(
+                InputRichBlockButtons::new(vec![RichMessageButton::disabled("b")]).align("left"),
+            )],
+        ),
+        (
+            "InputRichBlockDocument",
+            vec![encoded(
+                InputRichBlockDocument::new(document).caption(caption.clone()),
+            )],
+        ),
+        (
+            "InputRichBlockExpandableBlockQuotation",
+            vec![encoded(
+                InputRichBlockExpandableBlockQuotation::new(Vec::new()).credit("c"),
+            )],
+        ),
+        (
             "InputRichBlockMap",
             vec![encoded(
                 InputRichBlockMap::new(Location::new(41.0, 29.0))
@@ -151,7 +204,8 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
                 InputRichBlockTable::new(vec![vec![cell]])
                     .is_bordered(true)
                     .is_striped(true)
-                    .caption(text()),
+                    .is_compact(true)
+                    .caption("c"),
             )],
         ),
         (
@@ -200,11 +254,29 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
                         .quote("q")
                         .quote_parse_mode(ParseMode::HTML)
                         .quote_entities(vec![bold()])
+                        .quote_rich_texts(vec![text()])
                         .quote_position(1)
                         .poll_option_id("1")
                         .checklist_task_id(1),
                 ),
             ],
+        ),
+        (
+            "RichMessageButton",
+            every_rich_button()
+                .into_iter()
+                .map(|(_, button)| encoded(button.style(RichMessageButtonStyle::Primary)))
+                .collect(),
+        ),
+        (
+            "RichTextButton",
+            vec![encoded(RichTextButton::new(RichMessageButton::disabled(
+                "b",
+            )))],
+        ),
+        (
+            "RichTextTonAddress",
+            vec![encoded(RichTextTonAddress::new("t", "a"))],
         ),
     ]
 }
@@ -397,8 +469,14 @@ fn a_type_built_with_required_values_only_sends_only_those() {
 /// field, would build a button that only fails once it is sent.
 #[test]
 fn every_button_has_exactly_one_action() {
-    for (action, button) in every_button() {
-        let json = encoded(button);
+    let keyboard = every_button()
+        .into_iter()
+        .map(|(action, button)| (action, encoded(button)));
+    let rich = every_rich_button()
+        .into_iter()
+        .map(|(action, button)| (action, encoded(button)));
+
+    for (action, json) in keyboard.chain(rich) {
         let set: Vec<&String> = json
             .as_object()
             .expect("a button is an object")

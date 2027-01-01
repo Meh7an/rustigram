@@ -126,6 +126,12 @@ const UNTYPED_ALLOWLIST: &[(&str, &str, &str)] = &[
         "The return of that same private helper.",
     ),
     (
+        "src/multipart.rs",
+        "fn collect_references<'a>(value: &'a serde_json::Value, names: &mut BTreeSet<&'a str>) {",
+        "A private helper that looks for `attach://` references in media that is \
+         already serialised. It reads any type with media in it, at any depth.",
+    ),
+    (
         "src/unknown.rs",
         "use serde_json::Value;",
         "`UnknownKind` keeps an object of a kind the crate does not know, so that \

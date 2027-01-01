@@ -35,12 +35,15 @@ use serde_json::{json, Value};
 
 /// Every spec type decodes a spec-shaped payload and re-encodes it with all of
 /// its required fields still present under the names the spec gives them.
+///
+/// Compared at every depth. The blocks of a rich message used to drop the
+/// required `type` of the media they hold, which the top level cannot show.
 #[test]
 fn every_spec_type_round_trips() {
     let spec = common::load();
     let mut failures = Vec::new();
 
-    for (name, fields) in &spec.types {
+    for name in spec.types.keys() {
         if EXCLUDED.iter().any(|(excluded, _)| excluded == name) {
             continue;
         }
@@ -64,18 +67,15 @@ fn every_spec_type_round_trips() {
             }
         };
 
-        let Some(object) = encoded.as_object() else {
+        if !encoded.is_object() {
             failures.push(format!(
                 "  {name}: re-encoded as {encoded}, which is not a JSON object"
             ));
             continue;
-        };
+        }
 
-        let lost: Vec<&str> = fields
-            .iter()
-            .filter(|(field, spec_field)| !spec_field.optional() && !object.contains_key(*field))
-            .map(|(field, _)| field.as_str())
-            .collect();
+        let mut lost = Vec::new();
+        collect_lost(&payload, &encoded, "", &mut lost);
 
         if !lost.is_empty() {
             failures.push(format!(
@@ -93,6 +93,30 @@ fn every_spec_type_round_trips() {
         spec.types.len(),
         failures.join("\n")
     );
+}
+
+/// Adds the path of every field of `sent` that `came_back` does not have.
+///
+/// The payloads hold required fields only, so none of them may go missing.
+fn collect_lost(sent: &Value, came_back: &Value, path: &str, lost: &mut Vec<String>) {
+    let children: Vec<(String, &Value, Option<&Value>)> = match sent {
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(field, value)| (format!("{path}/{field}"), value, came_back.get(field)))
+            .collect(),
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(index, value)| (format!("{path}/{index}"), value, came_back.get(index)))
+            .collect(),
+        _ => return,
+    };
+    for (path, value, found) in children {
+        match found {
+            Some(found) => collect_lost(value, found, &path, lost),
+            None => lost.push(path),
+        }
+    }
 }
 
 /// The dispatch table names every spec type exactly once, minus the exclusions.

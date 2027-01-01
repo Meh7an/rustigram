@@ -1,25 +1,4 @@
 {
-  "M4.1": {
-    "about": "Rich messages",
-    "types": [
-      "InputRichBlockButtons",
-      "InputRichBlockDocument",
-      "InputRichBlockExpandableBlockQuotation",
-      "RichBlockButtons",
-      "RichBlockDocument",
-      "RichBlockExpandableBlockQuotation",
-      "RichMessageButton",
-      "RichTextButton",
-      "RichTextTonAddress"
-    ],
-    "fields": [
-      "InputRichBlockTable.is_compact",
-      "ReplyParameters.quote_rich_texts",
-      "RichBlockTable.is_compact",
-      "TextQuote.rich_texts"
-    ],
-    "values": ["InputRichMessageMedia.media=InputMediaDocument"]
-  },
   "M4.2": {
     "about": "Service messages, gifts, TON wallets and share themes",
     "types": [

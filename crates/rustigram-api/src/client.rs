@@ -419,11 +419,13 @@ impl BotClient {
         R: DeserializeOwned,
     {
         check_attachments(media, &files)?;
+        // Boxed to keep both calls off the stack. In a debug build, decoding a
+        // `Message` already takes most of the 2 MB a thread has.
         if files.is_empty() {
-            self.post_json(method, params).await
+            Box::pin(self.post_json(method, params)).await
         } else {
             let form = form_with_files(params, files)?;
-            self.post_multipart(method, form).await
+            Box::pin(self.post_multipart(method, form)).await
         }
     }
 

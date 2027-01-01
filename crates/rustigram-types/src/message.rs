@@ -20,7 +20,7 @@ use crate::managed_bot::ManagedBotCreated;
 use crate::passport::PassportData;
 use crate::payments::{Invoice, PaidMediaInfo, RefundedPayment, SuccessfulPayment};
 use crate::poll::{Poll, PollOptionAdded, PollOptionDeleted};
-use crate::rich_message::RichMessage;
+use crate::rich_message::{RichMessage, RichText};
 use crate::shared::{ChatShared, UsersShared};
 use crate::sticker::Sticker;
 use crate::story::Story;
@@ -798,7 +798,15 @@ pub struct ReplyParameters {
     /// Special entities in the quote.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quote_entities: Option<Vec<MessageEntity>>,
+    /// Quoted parts of a rich message, one for each quoted text in the order
+    /// they appear. If it is not empty, `quote`, `quote_parse_mode` and
+    /// `quote_entities` are ignored.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote_rich_texts: Option<Vec<RichText>>,
     /// Position of the quote in the original message (UTF-16 offset).
+    ///
+    /// For a quote from a rich message, it is the position in the plain texts of
+    /// all its quotable texts, joined by line feeds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quote_position: Option<u32>,
     /// Identifier of the poll option being replied to.
@@ -820,6 +828,7 @@ impl ReplyParameters {
             quote: None,
             quote_parse_mode: None,
             quote_entities: None,
+            quote_rich_texts: None,
             quote_position: None,
             poll_option_id: None,
             checklist_task_id: None,
@@ -878,6 +887,18 @@ impl ReplyParameters {
     #[must_use]
     pub fn quote_entities(mut self, entities: Vec<MessageEntity>) -> Self {
         self.quote_entities = Some(entities);
+        self
+    }
+
+    /// Quotes parts of a rich message, instead of [`quote`](Self::quote).
+    ///
+    /// Pass one element for each quoted text, in the order they appear: up to 32,
+    /// with 1024 characters in total. A paragraph, a heading, a table cell and a
+    /// caption are each a text of their own. Only the first and the last element
+    /// can be a part of a text. The formatting must be the same as in the message.
+    #[must_use]
+    pub fn quote_rich_texts(mut self, texts: Vec<RichText>) -> Self {
+        self.quote_rich_texts = Some(texts);
         self
     }
 
@@ -1042,12 +1063,19 @@ pub struct LinkPreviewOptions {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct TextQuote {
-    /// Text of the quoted part of the message.
+    /// Text of the quoted part of the message. It may be empty if the quote was
+    /// chosen from a rich message: see [`rich_texts`](Self::rich_texts).
     pub text: String,
     /// Special entities in the quote.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entities: Option<Vec<MessageEntity>>,
+    /// Rich text of the quote, if it was chosen from a rich message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rich_texts: Option<Vec<RichText>>,
     /// Approximate quote position in the original message (UTF-16 offset).
+    ///
+    /// For a quote from a rich message, it is the position in the plain texts of
+    /// all its quotable texts, joined by line feeds.
     pub position: u32,
     /// `true` if the quote was chosen manually by the message sender.
     #[serde(skip_serializing_if = "Option::is_none")]

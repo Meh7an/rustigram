@@ -96,10 +96,15 @@ struct EditMessageTextParams {
 
 /// Builder for the [`editMessageText`](https://core.telegram.org/bots/api#editmessagetext) method.
 ///
+/// The media of a rich message can be a `file_id`, an HTTP URL, or a new file
+/// added with [`attach`](EditMessageText::attach). Telegram takes only a `file_id`
+/// for an inline message.
+///
 /// Returns the edited [`Message`], or `true` for an inline message.
 pub struct EditMessageText<R = Message> {
     client: BotClient,
     params: EditMessageTextParams,
+    attachments: Attachments,
     returns: PhantomData<fn() -> R>,
 }
 
@@ -122,6 +127,15 @@ impl EditMessageText {
     ) -> Self {
         let target = EditTarget::chat(chat_id, message_id);
         Self::new(client, target, None, Some(rich_message))
+    }
+    /// Uploads a new file, which the rich message refers to as `attach://<name>`.
+    ///
+    /// Works as [`SendRichMessage::attach`](super::sending::SendRichMessage::attach),
+    /// which has an example. Plain text cannot refer to a file, so attaching one
+    /// to a plain text edit is an error, and nothing is sent.
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
     }
 }
 
@@ -164,6 +178,7 @@ impl<R> EditMessageText<R> {
                 link_preview_options: None,
                 reply_markup: None,
             },
+            attachments: Attachments::new(),
             returns: PhantomData,
         }
     }
@@ -194,8 +209,26 @@ impl<R> EditMessageText<R> {
     }
 }
 
-impl_into_future!(EditMessageText, Message, "editMessageText");
-impl_into_future!(EditMessageText<bool>, bool, "editMessageText");
+impl<R> IntoFuture for EditMessageText<R>
+where
+    R: DeserializeOwned + Send + 'static,
+{
+    type Output = Result<R>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "editMessageText",
+                    &self.params,
+                    &self.params.rich_message,
+                    self.attachments,
+                )
+                .await
+        })
+    }
+}
 
 // ─── editMessageCaption ───────────────────────────────────────────────────────
 
@@ -484,11 +517,15 @@ struct EditEphemeralMessageTextParams {
 
 /// Builder for the [`editEphemeralMessageText`](https://core.telegram.org/bots/api#editephemeralmessagetext) method.
 ///
+/// The media of a rich message can be a `file_id`, an HTTP URL, or a new file
+/// added with [`attach`](Self::attach).
+///
 /// Note that it is not guaranteed that the user will receive the message edit
 /// event, especially if they are offline.
 pub struct EditEphemeralMessageText {
     client: BotClient,
     params: EditEphemeralMessageTextParams,
+    attachments: Attachments,
 }
 
 impl EditEphemeralMessageText {
@@ -512,6 +549,7 @@ impl EditEphemeralMessageText {
                 reply_markup: None,
                 link_preview_options: None,
             },
+            attachments: Attachments::new(),
         }
     }
     /// Edits the message with rich content instead of text.
@@ -535,7 +573,15 @@ impl EditEphemeralMessageText {
                 reply_markup: None,
                 link_preview_options: None,
             },
+            attachments: Attachments::new(),
         }
+    }
+    /// Uploads a new file, which the rich message refers to as `attach://<name>`.
+    ///
+    /// Works as [`EditMessageText::attach`].
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
     }
     /// Sets the parse mode for the message text.
     pub fn parse_mode(mut self, m: ParseMode) -> Self {
@@ -559,7 +605,23 @@ impl EditEphemeralMessageText {
     }
 }
 
-impl_into_future!(EditEphemeralMessageText, bool, "editEphemeralMessageText");
+impl IntoFuture for EditEphemeralMessageText {
+    type Output = Result<bool>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "editEphemeralMessageText",
+                    &self.params,
+                    &self.params.rich_message,
+                    self.attachments,
+                )
+                .await
+        })
+    }
+}
 
 // ─── editEphemeralMessageCaption ──────────────────────────────────────────────
 

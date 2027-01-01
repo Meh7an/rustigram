@@ -51,10 +51,10 @@ const FIELD_VALUES: [(&str, &str); 1] = [("parse_mode", "HTML")];
 /// Unions the spec also admits as a bare scalar, with the value to use.
 ///
 /// `RichText` is documented as "either a String for plain text, an Array of
-/// RichText, or any of the following types", and every one of those 25 types
-/// requires a nested `RichText` of its own. A generator that always reaches for
-/// an object member therefore never terminates — the string form is the base
-/// case, and the spec's own first-listed one.
+/// RichText, or any of the following types", and most of those types require a
+/// nested `RichText` of their own. A generator that always reaches for an object
+/// member therefore never terminates — the string form is the base case, and the
+/// spec's own first-listed one.
 const SCALAR_UNIONS: [(&str, &str); 1] = [("RichText", "plain text")];
 
 /// A minimal valid payload for `name`, built from its spec field table.
@@ -302,8 +302,8 @@ dispatch! {
         PreparedInlineMessage, PreparedKeyboardButton, ProximityAlertTriggered,
         ReactionCount, ReactionType, RefundedPayment, ReplyKeyboardMarkup,
         ReplyKeyboardRemove, ReplyParameters, RevenueWithdrawalState, RichBlock,
-        RichBlockCaption, RichBlockListItem, RichBlockTableCell, RichMessage, RichText,
-        SentGuestMessage, SentWebAppMessage, SharedUser, ShippingAddress, ShippingOption,
+        RichBlockCaption, RichBlockListItem, RichBlockTableCell, RichMessage,
+        RichMessageButton, RichText, SentGuestMessage, SentWebAppMessage, SharedUser, ShippingAddress, ShippingOption,
         ShippingQuery, StarAmount, StarTransaction, StarTransactions, Sticker, StickerSet,
         Story, StoryArea, StoryAreaType, SuccessfulPayment,
         SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined,
@@ -388,9 +388,12 @@ dispatch! {
         InputRichBlockAnimation => InputRichBlock,
         InputRichBlockAudio => InputRichBlock,
         InputRichBlockBlockQuotation => InputRichBlock,
+        InputRichBlockButtons => InputRichBlock,
         InputRichBlockCollage => InputRichBlock,
         InputRichBlockDetails => InputRichBlock,
         InputRichBlockDivider => InputRichBlock,
+        InputRichBlockDocument => InputRichBlock,
+        InputRichBlockExpandableBlockQuotation => InputRichBlock,
         InputRichBlockFooter => InputRichBlock,
         InputRichBlockList => InputRichBlock,
         InputRichBlockMap => InputRichBlock,
@@ -439,9 +442,12 @@ dispatch! {
         RichBlockAnimation => RichBlock,
         RichBlockAudio => RichBlock,
         RichBlockBlockQuotation => RichBlock,
+        RichBlockButtons => RichBlock,
         RichBlockCollage => RichBlock,
         RichBlockDetails => RichBlock,
         RichBlockDivider => RichBlock,
+        RichBlockDocument => RichBlock,
+        RichBlockExpandableBlockQuotation => RichBlock,
         RichBlockFooter => RichBlock,
         RichBlockList => RichBlock,
         RichBlockMap => RichBlock,
@@ -461,6 +467,7 @@ dispatch! {
         RichTextBankCardNumber => RichText,
         RichTextBold => RichText,
         RichTextBotCommand => RichText,
+        RichTextButton => RichText,
         RichTextCashtag => RichText,
         RichTextCode => RichText,
         RichTextCustomEmoji => RichText,
@@ -479,6 +486,7 @@ dispatch! {
         RichTextSubscript => RichText,
         RichTextSuperscript => RichText,
         RichTextTextMention => RichText,
+        RichTextTonAddress => RichText,
         RichTextUnderline => RichText,
         RichTextUrl => RichText,
         StoryAreaTypeLink => StoryAreaType,

@@ -1,10 +1,12 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::chat::Location;
 use crate::file::{
-    Animation, Audio, InputMediaAnimation, InputMediaAudio, InputMediaPhoto, InputMediaVideo,
-    InputMediaVoiceNote, PhotoSize, Video, Voice,
+    Animation, Audio, Document, InputMediaAnimation, InputMediaAudio, InputMediaDocument,
+    InputMediaPhoto, InputMediaVideo, InputMediaVoiceNote, PhotoSize, Video, Voice,
 };
+use crate::keyboard::{CopyTextButton, DisabledButton, LoginUrl, SwitchInlineQueryChosenChat};
+use crate::message::WebAppInfo;
 use crate::unknown::{deserialize_by_type, UnknownKind};
 use crate::user::User;
 
@@ -34,6 +36,18 @@ pub enum RichText {
     Array(Vec<RichText>),
     /// A single formatted node.
     Node(Box<RichTextNode>),
+}
+
+impl From<String> for RichText {
+    fn from(text: String) -> Self {
+        Self::Plain(text)
+    }
+}
+
+impl From<&str> for RichText {
+    fn from(text: &str) -> Self {
+        Self::Plain(text.to_owned())
+    }
 }
 
 /// A single formatted rich-text node, dispatched on its `type` discriminant.
@@ -97,6 +111,9 @@ pub enum RichTextNode {
     /// A bank card number.
     BankCardNumber(RichTextBankCardNumber),
 
+    /// An address in the TON blockchain.
+    TonAddress(RichTextTonAddress),
+
     /// A `@username` mention.
     Mention(RichTextMention),
 
@@ -108,6 +125,9 @@ pub enum RichTextNode {
 
     /// A `/bot_command`.
     BotCommand(RichTextBotCommand),
+
+    /// A button inside the text.
+    Button(RichTextButton),
 
     /// An in-document anchor definition.
     Anchor(RichTextAnchor),
@@ -142,10 +162,12 @@ deserialize_by_type!(RichTextNode {
     "email_address" => EmailAddress,
     "phone_number" => PhoneNumber,
     "bank_card_number" => BankCardNumber,
+    "ton_address" => TonAddress,
     "mention" => Mention,
     "hashtag" => Hashtag,
     "cashtag" => Cashtag,
     "bot_command" => BotCommand,
+    "button" => Button,
     "anchor" => Anchor,
     "anchor_link" => AnchorLink,
     "reference" => Reference,
@@ -287,6 +309,30 @@ pub struct RichTextBankCardNumber {
     pub bank_card_number: String,
 }
 
+/// An address in the TON blockchain.
+///
+/// `#[non_exhaustive]`: build one with [`RichTextTonAddress::new`], so that Bot
+/// API field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RichTextTonAddress {
+    /// The display text.
+    pub text: RichText,
+    /// The address itself.
+    pub address: String,
+}
+
+impl RichTextTonAddress {
+    /// Creates a TON address shown as `text`.
+    #[must_use]
+    pub fn new(text: impl Into<RichText>, address: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            address: address.into(),
+        }
+    }
+}
+
 /// A `@username` mention.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RichTextMention {
@@ -321,6 +367,27 @@ pub struct RichTextBotCommand {
     pub text: RichText,
     /// The command string including the leading `/`.
     pub bot_command: String,
+}
+
+/// A button inside the text (`<tg-button>`).
+///
+/// For a row of buttons between two blocks, use [`InputRichBlockButtons`].
+///
+/// `#[non_exhaustive]`: build one with [`RichTextButton::new`], so that Bot API
+/// field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RichTextButton {
+    /// The button.
+    pub button: RichMessageButton,
+}
+
+impl RichTextButton {
+    /// Places a button inside the text.
+    #[must_use]
+    pub fn new(button: RichMessageButton) -> Self {
+        Self { button }
+    }
 }
 
 /// An in-document anchor definition (`<a name="id"></a>`).
@@ -358,6 +425,207 @@ pub struct RichTextReference {
     /// The footnote identifier being referenced.
     #[serde(rename = "name")]
     pub footnote_name: String,
+}
+
+// ─── RichMessageButton ────────────────────────────────────────────────────────
+
+/// One button in a rich message, either inside the text or in a row of buttons.
+///
+/// Telegram requires exactly one action per button, so there is one constructor
+/// for each action, and only the style is set separately:
+///
+/// ```rust
+/// use rustigram_types::rich_message::{RichMessageButton, RichMessageButtonStyle};
+///
+/// let buy = RichMessageButton::callback("Buy", "buy:42").style(RichMessageButtonStyle::Success);
+/// let sold_out = RichMessageButton::disabled("Sold out");
+/// ```
+///
+/// The label can hold only plain text, [`RichTextCustomEmoji`] and
+/// [`RichTextDateTime`].
+///
+/// `#[non_exhaustive]`, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RichMessageButton {
+    /// Label on the button.
+    pub text: RichText,
+    /// Visual style of the button.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub style: Option<RichMessageButtonStyle>,
+    /// HTTP or `tg://` URL to open when the button is pressed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Data to be sent in a callback query (1–64 bytes).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub callback_data: Option<String>,
+    /// Web App to launch when the button is pressed. Private chats only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub web_app: Option<WebAppInfo>,
+    /// Logs the user in to a website. Not supported for ephemeral messages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub login_url: Option<LoginUrl>,
+    /// Pressing the button prompts the user to select a chat and opens an inline query.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub switch_inline_query: Option<String>,
+    /// Pressing the button opens an inline query in the current chat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub switch_inline_query_current_chat: Option<String>,
+    /// Prompts the user to select a specific type of chat for an inline query.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub switch_inline_query_chosen_chat: Option<SwitchInlineQueryChosenChat>,
+    /// Describes a button that copies specified text to the clipboard.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_text: Option<CopyTextButton>,
+    /// If set, the button is disabled and does nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disabled: Option<DisabledButton>,
+}
+
+impl RichMessageButton {
+    /// The part every constructor shares. Private, because the Bot API requires
+    /// an action on every button and this has none.
+    fn without_action(text: impl Into<RichText>) -> Self {
+        Self {
+            text: text.into(),
+            style: None,
+            url: None,
+            callback_data: None,
+            web_app: None,
+            login_url: None,
+            switch_inline_query: None,
+            switch_inline_query_current_chat: None,
+            switch_inline_query_chosen_chat: None,
+            copy_text: None,
+            disabled: None,
+        }
+    }
+
+    /// Creates a callback button. `data` is 1–64 bytes.
+    ///
+    /// A press arrives as a callback query, like one on an inline keyboard.
+    #[must_use]
+    pub fn callback(text: impl Into<RichText>, data: impl Into<String>) -> Self {
+        Self {
+            callback_data: Some(data.into()),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a URL button. `tg://user?id=<user_id>` mentions a user.
+    #[must_use]
+    pub fn url(text: impl Into<RichText>, url: impl Into<String>) -> Self {
+        Self {
+            url: Some(url.into()),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a Web App button.
+    #[must_use]
+    pub fn web_app(text: impl Into<RichText>, url: impl Into<String>) -> Self {
+        Self {
+            web_app: Some(WebAppInfo { url: url.into() }),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that logs the user in to a website.
+    #[must_use]
+    pub fn login_url(text: impl Into<RichText>, login_url: LoginUrl) -> Self {
+        Self {
+            login_url: Some(login_url),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that lets the user pick a chat and starts an inline
+    /// query there. An empty `query` inserts only the bot's username.
+    #[must_use]
+    pub fn switch_inline_query(text: impl Into<RichText>, query: impl Into<String>) -> Self {
+        Self {
+            switch_inline_query: Some(query.into()),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that starts an inline query in the current chat. An
+    /// empty `query` inserts only the bot's username.
+    #[must_use]
+    pub fn switch_inline_query_current_chat(
+        text: impl Into<RichText>,
+        query: impl Into<String>,
+    ) -> Self {
+        Self {
+            switch_inline_query_current_chat: Some(query.into()),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that lets the user pick a chat of the given types and
+    /// starts an inline query there.
+    #[must_use]
+    pub fn switch_inline_query_chosen_chat(
+        text: impl Into<RichText>,
+        chosen_chat: SwitchInlineQueryChosenChat,
+    ) -> Self {
+        Self {
+            switch_inline_query_chosen_chat: Some(chosen_chat),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a button that copies `copied` to the clipboard; 1–256 characters.
+    #[must_use]
+    pub fn copy_text(text: impl Into<RichText>, copied: impl Into<String>) -> Self {
+        Self {
+            copy_text: Some(CopyTextButton {
+                text: copied.into(),
+            }),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Creates a disabled button, which does nothing when pressed.
+    #[must_use]
+    pub fn disabled(text: impl Into<RichText>) -> Self {
+        Self {
+            disabled: Some(DisabledButton {}),
+            ..Self::without_action(text)
+        }
+    }
+
+    /// Sets the visual style of the button.
+    #[must_use]
+    pub fn style(mut self, style: RichMessageButtonStyle) -> Self {
+        self.style = Some(style);
+        self
+    }
+}
+
+/// The visual style of a button in a rich message.
+///
+/// A type of its own next to [`ButtonStyle`](crate::keyboard::ButtonStyle),
+/// because keyboard buttons cannot have the [`Link`](Self::Link) style.
+///
+/// Telegram may add kinds, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum RichMessageButtonStyle {
+    /// Red destructive button style.
+    Danger,
+    /// Green positive button style.
+    Success,
+    /// Default blue button style.
+    Primary,
+    /// Shown as a regular link without borders. Telegram allows it only on
+    /// [`callback`](RichMessageButton::callback) buttons.
+    Link,
+    /// A style this version of rustigram does not know, by the name Telegram
+    /// sent. It is sent back under the same name.
+    #[serde(untagged)]
+    Unknown(String),
 }
 
 // ─── RichBlock helpers ────────────────────────────────────────────────────────
@@ -444,6 +712,8 @@ pub enum RichBlock {
     List(RichBlockList),
     /// A block quotation (`<blockquote>`).
     Blockquote(RichBlockBlockQuotation),
+    /// A block quotation that can be expanded (`<blockquote expandable>`).
+    ExpandableBlockquote(RichBlockExpandableBlockQuotation),
     /// A pull quotation (`<aside>`).
     Pullquote(RichBlockPullQuotation),
     /// A multi-media collage (`<tg-collage>`).
@@ -456,10 +726,14 @@ pub enum RichBlock {
     Details(RichBlockDetails),
     /// An embedded map (`<tg-map>`).
     Map(RichBlockMap),
+    /// Buttons shown in one row (`<tg-button-row>`).
+    Buttons(RichBlockButtons),
     /// A looping animation / GIF (`<video loop>`).
     Animation(RichBlockAnimation),
     /// An audio file (`<audio>`).
     Audio(RichBlockAudio),
+    /// A general file (`<tg-document>`).
+    Document(RichBlockDocument),
     /// A photo (`<photo>`).
     Photo(RichBlockPhoto),
     /// A video (`<video>`).
@@ -485,14 +759,17 @@ deserialize_by_type!(RichBlock {
     "anchor" => Anchor,
     "list" => List,
     "blockquote" => Blockquote,
+    "expandable_blockquote" => ExpandableBlockquote,
     "pullquote" => Pullquote,
     "collage" => Collage,
     "slideshow" => Slideshow,
     "table" => Table,
     "details" => Details,
     "map" => Map,
+    "buttons" => Buttons,
     "animation" => Animation,
     "audio" => Audio,
+    "document" => Document,
     "photo" => Photo,
     "video" => Video,
     "voice_note" => VoiceNote,
@@ -569,6 +846,20 @@ pub struct RichBlockBlockQuotation {
     pub credit: Option<RichText>,
 }
 
+/// A block quotation that can be expanded and collapsed (`<blockquote expandable>`).
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RichBlockExpandableBlockQuotation {
+    /// Nested block content.
+    pub blocks: Vec<RichBlock>,
+    /// Optional attribution credit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credit: Option<RichText>,
+}
+
 /// A pull quotation with centred text (`<aside>`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RichBlockPullQuotation {
@@ -614,6 +905,9 @@ pub struct RichBlockTable {
     /// `true` if alternate rows are shaded.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_striped: Option<bool>,
+    /// `true` if the cells have smaller indents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_compact: Option<bool>,
     /// Optional table caption.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<RichText>,
@@ -651,6 +945,20 @@ pub struct RichBlockMap {
     pub caption: Option<RichBlockCaption>,
 }
 
+/// Buttons shown in one row (`<tg-button-row>`).
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RichBlockButtons {
+    /// The buttons.
+    pub buttons: Vec<RichMessageButton>,
+    /// Horizontal alignment: `"left"`, `"center"`, or `"right"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<String>,
+}
+
 /// A looping animation / GIF block (`<video loop>`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RichBlockAnimation {
@@ -669,6 +977,21 @@ pub struct RichBlockAnimation {
 pub struct RichBlockAudio {
     /// The audio file.
     pub audio: Audio,
+    /// Optional caption.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<RichBlockCaption>,
+}
+
+/// A general file block (`<tg-document>`).
+///
+/// `#[non_exhaustive]`, so that Bot API field additions stay non-breaking. There
+/// is no [`Default`], because a block without a file never occurs. A bot only
+/// receives this type. To send a file, use [`InputRichBlockDocument`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RichBlockDocument {
+    /// The file.
+    pub document: Document,
     /// Optional caption.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<RichBlockCaption>,
@@ -789,6 +1112,10 @@ pub enum InputRichBlock {
     /// A block quotation, corresponding to the HTML tag `<blockquote>`.
     #[serde(rename = "blockquote")]
     BlockQuotation(InputRichBlockBlockQuotation),
+    /// A block quotation that can be expanded, corresponding to the HTML tag
+    /// `<blockquote>` with the custom attribute `expandable`.
+    #[serde(rename = "expandable_blockquote")]
+    ExpandableBlockQuotation(InputRichBlockExpandableBlockQuotation),
     /// A quotation with centered text, loosely corresponding to the HTML tag `<aside>`.
     #[serde(rename = "pullquote")]
     PullQuotation(InputRichBlockPullQuotation),
@@ -802,10 +1129,14 @@ pub enum InputRichBlock {
     Details(InputRichBlockDetails),
     /// A block with a map, corresponding to the custom HTML tag `<tg-map>`.
     Map(InputRichBlockMap),
+    /// Buttons shown in one row, corresponding to the custom HTML tag `<tg-button-row>`.
+    Buttons(InputRichBlockButtons),
     /// A block with an animation, corresponding to the HTML tag `<video>`.
     Animation(InputRichBlockAnimation),
     /// A block with a music file, corresponding to the HTML tag `<audio>`.
     Audio(InputRichBlockAudio),
+    /// A block with a general file, corresponding to the custom HTML tag `<tg-document>`.
+    Document(InputRichBlockDocument),
     /// A block with a photo, corresponding to the HTML tag `<img>`.
     Photo(InputRichBlockPhoto),
     /// A block with a video, corresponding to the HTML tag `<video>`.
@@ -888,6 +1219,39 @@ pub struct InputRichBlockBlockQuotation {
     pub credit: Option<RichText>,
 }
 
+/// A block quotation that the user can expand and collapse (`<blockquote expandable>`).
+///
+/// `#[non_exhaustive]`: build one with
+/// [`InputRichBlockExpandableBlockQuotation::new`], so that Bot API field
+/// additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InputRichBlockExpandableBlockQuotation {
+    /// Content of the block.
+    pub blocks: Vec<InputRichBlock>,
+    /// Credit of the block.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credit: Option<RichText>,
+}
+
+impl InputRichBlockExpandableBlockQuotation {
+    /// Creates an expandable quotation from the blocks it holds.
+    #[must_use]
+    pub fn new(blocks: Vec<InputRichBlock>) -> Self {
+        Self {
+            blocks,
+            credit: None,
+        }
+    }
+
+    /// Sets the credit of the block.
+    #[must_use]
+    pub fn credit(mut self, credit: impl Into<RichText>) -> Self {
+        self.credit = Some(credit.into());
+        self
+    }
+}
+
 /// A quotation with centered text (`<aside>`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichBlockPullQuotation {
@@ -933,6 +1297,9 @@ pub struct InputRichBlockTable {
     /// Pass `true` if the table is striped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_striped: Option<bool>,
+    /// Pass `true` if the cells must have smaller indents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_compact: Option<bool>,
     /// Caption of the table.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<RichText>,
@@ -946,6 +1313,7 @@ impl InputRichBlockTable {
             cells,
             is_bordered: None,
             is_striped: None,
+            is_compact: None,
             caption: None,
         }
     }
@@ -964,10 +1332,17 @@ impl InputRichBlockTable {
         self
     }
 
+    /// Gives the cells smaller indents.
+    #[must_use]
+    pub fn is_compact(mut self, v: bool) -> Self {
+        self.is_compact = Some(v);
+        self
+    }
+
     /// Sets the caption of the table.
     #[must_use]
-    pub fn caption(mut self, caption: RichText) -> Self {
-        self.caption = Some(caption);
+    pub fn caption(mut self, caption: impl Into<RichText>) -> Self {
+        self.caption = Some(caption.into());
         self
     }
 }
@@ -1046,11 +1421,108 @@ impl InputRichBlockMap {
     }
 }
 
+/// Buttons shown in one row (`<tg-button-row>`).
+///
+/// ```rust
+/// use rustigram_types::rich_message::{
+///     InputRichBlock, InputRichBlockButtons, InputRichMessage, RichMessageButton,
+/// };
+///
+/// let row = InputRichBlockButtons::new(vec![
+///     RichMessageButton::callback("Yes", "yes"),
+///     RichMessageButton::callback("No", "no"),
+/// ]);
+/// let message = InputRichMessage::from_blocks(vec![InputRichBlock::Buttons(row)]);
+/// ```
+///
+/// `#[non_exhaustive]`: build one with [`InputRichBlockButtons::new`], so that
+/// Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InputRichBlockButtons {
+    /// The buttons; 1–8 of them.
+    pub buttons: Vec<RichMessageButton>,
+    /// Horizontal alignment: `"left"`, `"center"`, or `"right"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<String>,
+}
+
+impl InputRichBlockButtons {
+    /// Creates a row of 1–8 buttons.
+    #[must_use]
+    pub fn new(buttons: Vec<RichMessageButton>) -> Self {
+        Self {
+            buttons,
+            align: None,
+        }
+    }
+
+    /// Sets the horizontal alignment: `"left"`, `"center"`, or `"right"`.
+    #[must_use]
+    pub fn align(mut self, align: impl Into<String>) -> Self {
+        self.align = Some(align.into());
+        self
+    }
+}
+
+/// The `type` of the media that a block holds.
+///
+/// The `InputMedia` structs leave their `type` to the enum around them. A block
+/// holds the struct itself, so it has to add the `type` with [`with_type`].
+trait BlockMedia: Serialize {
+    const TYPE: &'static str;
+}
+
+impl BlockMedia for InputMediaAnimation {
+    const TYPE: &'static str = "animation";
+}
+
+impl BlockMedia for InputMediaAudio {
+    const TYPE: &'static str = "audio";
+}
+
+impl BlockMedia for InputMediaDocument {
+    const TYPE: &'static str = "document";
+}
+
+impl BlockMedia for InputMediaPhoto {
+    const TYPE: &'static str = "photo";
+}
+
+impl BlockMedia for InputMediaVideo {
+    const TYPE: &'static str = "video";
+}
+
+impl BlockMedia for InputMediaVoiceNote {
+    const TYPE: &'static str = "voice_note";
+}
+
+/// Serialises the media of a block together with its `type`.
+fn with_type<M, S>(media: &M, serializer: S) -> Result<S::Ok, S::Error>
+where
+    M: BlockMedia,
+    S: Serializer,
+{
+    #[derive(Serialize)]
+    struct Typed<'a, M> {
+        r#type: &'static str,
+        #[serde(flatten)]
+        media: &'a M,
+    }
+
+    Typed {
+        r#type: M::TYPE,
+        media,
+    }
+    .serialize(serializer)
+}
+
 /// An animation block (`<video>`). Caption on the inner media is ignored —
 /// use this block's own `caption` instead.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichBlockAnimation {
     /// The animation.
+    #[serde(serialize_with = "with_type")]
     pub animation: InputMediaAnimation,
     /// Caption of the block.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1062,10 +1534,45 @@ pub struct InputRichBlockAnimation {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichBlockAudio {
     /// The audio.
+    #[serde(serialize_with = "with_type")]
     pub audio: InputMediaAudio,
     /// Caption of the block.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<RichBlockCaption>,
+}
+
+/// A general file block (`<tg-document>`). Caption on the inner media is
+/// ignored — use this block's own `caption` instead.
+///
+/// `#[non_exhaustive]`: build one with [`InputRichBlockDocument::new`], so that
+/// Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InputRichBlockDocument {
+    /// The file.
+    #[serde(serialize_with = "with_type")]
+    pub document: InputMediaDocument,
+    /// Caption of the block.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<RichBlockCaption>,
+}
+
+impl InputRichBlockDocument {
+    /// Creates a block that holds one file.
+    #[must_use]
+    pub fn new(document: InputMediaDocument) -> Self {
+        Self {
+            document,
+            caption: None,
+        }
+    }
+
+    /// Sets the caption of the block.
+    #[must_use]
+    pub fn caption(mut self, caption: RichBlockCaption) -> Self {
+        self.caption = Some(caption);
+        self
+    }
 }
 
 /// A photo block (`<img>`). Caption on the inner media is ignored — use this
@@ -1073,6 +1580,7 @@ pub struct InputRichBlockAudio {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichBlockPhoto {
     /// The photo.
+    #[serde(serialize_with = "with_type")]
     pub photo: InputMediaPhoto,
     /// Caption of the block.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1084,6 +1592,7 @@ pub struct InputRichBlockPhoto {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichBlockVideo {
     /// The video.
+    #[serde(serialize_with = "with_type")]
     pub video: InputMediaVideo,
     /// Caption of the block.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1095,6 +1604,7 @@ pub struct InputRichBlockVideo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichBlockVoiceNote {
     /// The voice note.
+    #[serde(serialize_with = "with_type")]
     pub voice_note: InputMediaVoiceNote,
     /// Caption of the block.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1118,8 +1628,8 @@ pub struct InputRichBlockThinking {
 
 /// The media to be sent, embedded in an outgoing rich message.
 ///
-/// Referenced from `InputRichMessage.html`/`.markdown` via
-/// `tg://photo?id=`, `tg://video?id=`, and `tg://audio?id=` links.
+/// Referenced from `InputRichMessage.html`/`.markdown` via `tg://photo?id=`,
+/// `tg://video?id=`, `tg://document?id=`, and `tg://audio?id=` links.
 ///
 /// Telegram may add kinds, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1130,6 +1640,8 @@ pub enum InputRichMessageMediaKind {
     Animation(InputMediaAnimation),
     /// An audio file treated as music.
     Audio(InputMediaAudio),
+    /// A general file.
+    Document(InputMediaDocument),
     /// A photo.
     Photo(InputMediaPhoto),
     /// A video.
@@ -1142,8 +1654,8 @@ pub enum InputRichMessageMediaKind {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichMessageMedia {
     /// Unique identifier of the media, referenced from a `tg://photo?id=`,
-    /// `tg://video?id=`, or `tg://audio?id=` link. 1–64 characters; only
-    /// `A-Z`, `a-z`, `0-9`, `_` and `-` are allowed.
+    /// `tg://video?id=`, `tg://document?id=`, or `tg://audio?id=` link. 1–64
+    /// characters; only `A-Z`, `a-z`, `0-9`, `_` and `-` are allowed.
     pub id: String,
     /// The media to be sent. Everything except the media itself and its
     /// properties is ignored.
@@ -1175,7 +1687,8 @@ pub struct InputRichMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blocks: Option<Vec<InputRichBlock>>,
     /// Media referenced from [`html`](Self::html) or [`markdown`](Self::markdown)
-    /// via `tg://photo?id=`, `tg://video?id=`, and `tg://audio?id=` links.
+    /// via `tg://photo?id=`, `tg://video?id=`, `tg://document?id=`, and
+    /// `tg://audio?id=` links.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Vec<InputRichMessageMedia>>,
     /// Pass `true` to render the message right-to-left.
@@ -1223,8 +1736,9 @@ impl InputRichMessage {
         }
     }
 
-    /// Sets the media referenced by `tg://photo?id=`, `tg://video?id=`, and
-    /// `tg://audio?id=` links in [`html`](Self::html) or [`markdown`](Self::markdown).
+    /// Sets the media referenced by `tg://photo?id=`, `tg://video?id=`,
+    /// `tg://document?id=`, and `tg://audio?id=` links in [`html`](Self::html) or
+    /// [`markdown`](Self::markdown).
     #[must_use]
     pub fn media(mut self, media: Vec<InputRichMessageMedia>) -> Self {
         self.media = Some(media);
@@ -1249,6 +1763,7 @@ impl InputRichMessage {
 /// Rich message content to be sent as the result of an inline / guest / Web App query.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InputRichMessageContent {
-    /// The rich message to be sent.
+    /// The rich message to be sent. Its media can only be files that are already
+    /// on Telegram, by `file_id`.
     pub rich_message: InputRichMessage,
 }
