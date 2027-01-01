@@ -21,7 +21,7 @@ use super::BotToken;
 /// Validation method is auto-detected: if the raw string contains a
 /// `signature` field, Ed25519 is used; otherwise HMAC-SHA256.
 ///
-/// Requires [`BotTokenLayer`] on the router. Returns `401` on auth failure,
+/// Requires [`BotTokenLayer`](super::BotTokenLayer) on the router. Returns `401` on auth failure,
 /// `400` on malformed input, `500` if the layer is missing.
 ///
 /// # Example

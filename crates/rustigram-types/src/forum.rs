@@ -1,10 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-/// A topic in a Telegram forum supergroup.
+/// A topic in a Telegram forum supergroup, or in a private chat with the bot.
 ///
 /// Forum topics are the individual discussion threads inside a supergroup
 /// with `is_forum = true`. Returned by [`createForumTopic`](https://core.telegram.org/bots/api#createforumtopic).
+///
+/// A topic in a private chat has a link, `https://t.me/<bot_username>/<message_thread_id>`.
+/// It opens the topic only for the user of that chat.
 pub struct ForumTopic {
     /// Unique identifier of the forum topic thread.
     pub message_thread_id: i64,

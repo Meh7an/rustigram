@@ -352,7 +352,7 @@ pub struct ChatPermissions {
     /// Allows sending polls.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub can_send_polls: Option<bool>,
-    /// Allows sending other types of messages (stickers, GIFs, games, etc.).
+    /// Allows sending animations, games, stickers and widgets, and using inline bots.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub can_send_other_messages: Option<bool>,
     /// Allows adding web page previews to messages.

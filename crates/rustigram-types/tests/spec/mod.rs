@@ -14,6 +14,10 @@
 //! The list can only shrink. A gap that is not on it fails the suite that finds
 //! it, an entry the crate already implements fails that suite's staleness test,
 //! and an entry naming something the snapshot does not have fails here.
+//!
+//! Between two Bot API versions the list is `{}`. The suites then hold the crate to
+//! the whole snapshot, and the staleness tests pass with nothing to check. Keep the
+//! file and the tests: the next version needs them from its first commit.
 
 #![allow(dead_code)] // each test binary uses a different subset
 

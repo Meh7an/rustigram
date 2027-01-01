@@ -1276,6 +1276,9 @@ pub struct WriteAccessAllowed {
     pub from_attachment_menu: Option<bool>,
     /// The owner of the bot, if the owner invited the user to the private chat
     /// with the bot.
+    ///
+    /// The owner does this with the link `https://t.me/botinvite/<bot_username>`, for up
+    /// to 10 users at once. The bot can send messages to the invited users.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inviter: Option<User>,
 }

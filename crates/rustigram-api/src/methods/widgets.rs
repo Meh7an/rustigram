@@ -80,6 +80,9 @@ struct SendWidgetParams {
 /// - **In production, a widget can be sent only to a private chat**, and its message
 ///   always has protected content, so users cannot forward it. Groups and forwards
 ///   work on the test server only.
+/// - A message with a widget cannot be copied with
+///   [`copy_message`](BotClient::copy_message) or
+///   [`copy_messages`](BotClient::copy_messages).
 /// - The HTML is 1-32768 bytes, and at most 4096 bytes when compressed by zlib with
 ///   the maximum compression level. rustigram does not check this, Telegram does.
 /// - Public data and chat data are 0-1024 bytes each. These are bytes, not

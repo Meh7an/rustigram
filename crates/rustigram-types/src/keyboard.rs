@@ -557,7 +557,12 @@ pub struct KeyboardButtonRequestManagedBot {
     /// Suggested name for the new bot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggested_name: Option<String>,
-    /// Suggested username for the new bot.
+    /// Suggested username for the new bot. It must end with `bot`.
+    ///
+    /// Since Bot API 10.4 it can also end with `agent`, `ai`, `app`, `game` or `gay`, if
+    /// the user who creates the bot has Telegram Premium. The bot then gets it as a
+    /// secondary username, and a regular one ending with `bot` is assigned
+    /// automatically. A user can assign such usernames to up to 2 owned bots.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggested_username: Option<String>,
 }

@@ -42,6 +42,23 @@ are listed in `crates/rustigram-types/tests/spec/pending.json`, and the suites
 check everything else. Implementing something on that list turns a test red until
 its entry is removed, so the list can only shrink.
 
+The list is empty, `{}`, while the crate supports the whole snapshot. For a new
+version, add the gaps the suites report, in groups with any name:
+
+```json
+{
+  "keyboards": {
+    "about": "Disabled buttons",
+    "types": ["DisabledButton"],
+    "fields": ["InlineKeyboardButton.disabled"]
+  }
+}
+```
+
+`Pending` in `crates/rustigram-types/tests/spec/mod.rs` describes the other kinds of
+entry. While the list is not empty, a test keeps the README from claiming the new
+version.
+
 ## Found a bug? Write the test first, then watch it fail
 
 **A test is done only when it has failed on the real bug.** Write the test,

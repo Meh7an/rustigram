@@ -10,8 +10,9 @@ use super::BotToken;
 /// Tower middleware layer that injects a [`BotToken`] extension into every
 /// request.
 ///
-/// Add this to your Axum router so that [`TmaInitData`] can read the token
-/// during extraction without coupling handlers to a specific `AppState` shape.
+/// Add this to your Axum router so that [`TmaInitData`](super::TmaInitData) can
+/// read the token during extraction without coupling handlers to a specific
+/// `AppState` shape.
 ///
 /// # Example
 ///

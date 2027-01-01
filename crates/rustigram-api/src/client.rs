@@ -182,7 +182,7 @@ impl ClientConfig {
     /// [`send_message`](BotClient::send_message), and one for a
     /// [`send_photo`](BotClient::send_photo) carrying
     /// [`InputFile::Bytes`](rustigram_types::file::InputFile::Bytes). A bot that
-    /// uploads under load should expect [`Error::RateLimit`](crate::Error::RateLimit)
+    /// uploads under load should expect [`Error::RateLimit`]
     /// on the first flood-control response and back off itself, using
     /// [`Error::retry_after`](crate::Error::retry_after).
     #[must_use]
@@ -436,7 +436,7 @@ impl BotClient {
     /// flood control, regardless of
     /// [`ClientConfig::max_retries`](crate::ClientConfig::max_retries): the form
     /// is consumed by the send and cannot be rebuilt for another attempt. A 429
-    /// surfaces immediately as [`Error::RateLimit`](crate::Error::RateLimit).
+    /// surfaces immediately as [`Error::RateLimit`].
     pub async fn post_multipart<R>(&self, method: &str, form: Form) -> Result<R>
     where
         R: DeserializeOwned,
@@ -646,6 +646,9 @@ impl BotClient {
         ForwardMessage::new(self.clone(), chat_id, from_chat_id, message_id)
     }
     /// Calls `copyMessage` — copies a message without the forward header.
+    ///
+    /// Service, paid media, giveaway, giveaway winners, invoice and widget messages
+    /// cannot be copied. A quiz can be copied only if the bot knows its correct answers.
     pub fn copy_message(
         &self,
         chat_id: impl Into<rustigram_types::user::ChatId>,
@@ -791,6 +794,10 @@ impl BotClient {
         ForwardMessages::new(self.clone(), chat_id, from_chat_id, message_ids)
     }
     /// Calls `copyMessages` — copies 1–100 messages without a forward link, preserving album grouping.
+    ///
+    /// Messages that cannot be found or copied are skipped, so the result can be shorter
+    /// than `message_ids`. [`copy_message`](Self::copy_message) lists what cannot be
+    /// copied, which includes widget messages.
     pub fn copy_messages(
         &self,
         chat_id: impl Into<rustigram_types::user::ChatId>,
@@ -1982,7 +1989,12 @@ impl BotClient {
 
     // ── Forum topics ──────────────────────────────────────────────────────────
 
-    /// Calls `createForumTopic` — creates a new topic in a forum supergroup.
+    /// Calls `createForumTopic` — creates a new topic in a forum supergroup, or in a
+    /// private chat with a user.
+    ///
+    /// A topic in a private chat has a link,
+    /// `https://t.me/<bot_username>/<message_thread_id>`. It opens the topic only for
+    /// that user.
     pub fn create_forum_topic(
         &self,
         chat_id: impl Into<rustigram_types::user::ChatId>,

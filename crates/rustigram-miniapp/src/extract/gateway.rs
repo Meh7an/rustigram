@@ -44,7 +44,7 @@ use tower::{Layer, Service};
 static GATEWAY_HEADER: HeaderName = HeaderName::from_static("x-tma-gateway");
 
 /// Tower layer that adds an HMAC-signed `X-Tma-Gateway` header to every
-/// request that has passed [`TmaInitData`] extraction.
+/// request that has passed [`TmaInitData`](super::TmaInitData) extraction.
 ///
 /// SolidStart (or any downstream) verifies this header via
 /// `createTmaMiddleware(null, { gatewaySecret })` so it can trust the

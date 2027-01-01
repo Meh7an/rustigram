@@ -6,9 +6,11 @@
 [![Crates.io](https://img.shields.io/crates/v/rustigram.svg)](https://crates.io/crates/rustigram)
 [![Docs.rs](https://img.shields.io/badge/docs-rustigram.io-blue.svg)](https://rustigram.io/docs/rustigram/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Telegram Bot API](https://img.shields.io/badge/Bot%20API-10.2-blue.svg)](https://core.telegram.org/bots/api)
+[![Telegram Bot API](https://img.shields.io/badge/Bot%20API-10.5-blue.svg)](https://core.telegram.org/bots/api)
 
 A comprehensive, async-first Rust framework for the [Telegram Bot API](https://core.telegram.org/bots/api).
+
+> **Note:** this README describes 0.15.0, which is on `main` and not released yet. The latest release is 0.14.0, for Bot API 10.2. See [its README](https://github.com/Meh7an/rustigram/blob/rustigram-v0.14.0/README.md) if you use it.
 
 ```toml
 [dependencies]
@@ -33,7 +35,7 @@ The framework is split into focused crates so you can depend on only what you ne
 | `rustigram-miniapp` | Axum extractors and initData validation for Telegram Mini Apps |
 | `rustigram`         | Public facade re-exporting all sub-crates                      |
 
-**Supported Bot API version:** 10.5 (November 2026) on `main`, which will be released as 0.15.0. Version 0.14.0 supports 10.2 (July 2026), plus the `bank_card_number` and `ton_address` message entities from 10.4
+**Supported Bot API version:** 10.5 (November 2026)
 **Minimum Rust version:** 1.75
 
 ---
@@ -232,26 +234,37 @@ ctx.bot
 
 ### Available send methods
 
-| Method             | Description                  |
-| ------------------ | ---------------------------- |
-| `send_message`     | Text (up to 4096 characters) |
-| `send_photo`       | Photo (.jpg, .png, etc.)     |
-| `send_audio`       | Audio file treated as music  |
-| `send_document`    | General file                 |
-| `send_video`       | Video (MPEG4)                |
-| `send_animation`   | GIF or silent H.264 video    |
-| `send_voice`       | Voice note (OGG/OPUS)        |
-| `send_video_note`  | Rounded-square video         |
-| `send_sticker`     | .WEBP / .TGS / .WEBM sticker |
-| `send_location`    | Map point, optionally live   |
-| `send_contact`     | Phone contact                |
-| `send_poll`        | Native poll or quiz          |
-| `send_dice`        | Animated dice/emoji          |
-| `send_invoice`     | Payment invoice              |
-| `send_media_group` | Album of 2–10 media items    |
-| `send_chat_action` | Typing indicator etc.        |
-| `forward_message`  | Forward from another chat    |
-| `copy_message`     | Copy without forward header  |
+| Method                                          | Description                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------------- |
+| `send_message`                                  | Text (up to 4096 characters)                                     |
+| `send_rich_message`                             | Headings, lists, tables, media and buttons in one message        |
+| `send_message_draft`, `send_rich_message_draft` | A partial message, while the rest is being generated             |
+| `send_ephemeral_reply`                          | Text that only the user who pressed a button can see             |
+| `send_photo`                                    | Photo (.jpg, .png, etc.)                                         |
+| `send_live_photo`                               | Photo with a short video                                         |
+| `send_audio`                                    | Audio file treated as music                                      |
+| `send_document`                                 | General file                                                     |
+| `send_video`                                    | Video (MPEG4)                                                    |
+| `send_animation`                                | GIF or silent H.264 video                                        |
+| `send_voice`                                    | Voice note (OGG/OPUS)                                            |
+| `send_video_note`                               | Rounded-square video                                             |
+| `send_sticker`                                  | .WEBP / .TGS / .WEBM sticker                                     |
+| `send_media_group`                              | Album of 2–10 media items                                        |
+| `send_paid_media`                               | Photos and videos that cost Telegram Stars to view               |
+| `send_location`                                 | Map point, optionally live                                       |
+| `send_venue`                                    | Map point with a name and an address                             |
+| `send_contact`                                  | Phone contact                                                    |
+| `send_poll`                                     | Native poll or quiz                                              |
+| `send_checklist`                                | Checklist, on behalf of a business account                       |
+| `send_dice`                                     | Animated dice/emoji                                              |
+| `send_game`                                     | HTML5 game                                                       |
+| `send_widget`                                   | HTML widget that can query the bot (private chats in production) |
+| `send_shared_widget`                            | A shared widget of the bot, sent again                           |
+| `send_invoice`                                  | Payment invoice                                                  |
+| `send_gift`                                     | Gift to a user or a channel                                      |
+| `send_chat_action`                              | Typing indicator etc.                                            |
+| `forward_message`, `forward_messages`           | Forward from another chat                                        |
+| `copy_message`, `copy_messages`                 | Copy without forward header                                      |
 
 ---
 
@@ -268,14 +281,23 @@ filters::message()                    // Any Message update
 filters::edited_message()             // Any EditedMessage update
 filters::callback_query()             // Any CallbackQuery update
 filters::inline_query()               // Any InlineQuery update
+filters::stopped_message_generation() // A user stopped a message draft
+filters::widget_query()               // Any query from a widget
+filters::shared_widget_query()        // Any query from a forwarded shared widget
 filters::command("start")             // /start (case-insensitive, strips @BotName)
 filters::text("exact string")         // Exact text match
 filters::text_contains("substring")   // Substring match
 filters::callback_data("btn_ok")      // Exact callback data
 filters::callback_data_prefix("nav:") // Callback data prefix
+filters::widget_data("add")           // Exact data from a widget, shared or not
+filters::widget_data_prefix("buy:")   // Widget data prefix
 filters::private()                    // Private chats only
 filters::group()                      // Groups and supergroups
 filters::any()                        // Always passes
+
+// With the `tma` feature
+filters::web_app_data()               // Data sent by a Mini App
+filters::web_app_data_matching(|button| button == "Order") // The same, by button text
 ```
 
 ### Combinators
@@ -329,8 +351,8 @@ async fn my_handler(ctx: Context) -> BotResult<()> {
     // ctx.update    — the raw Update
     // ctx.text()    — message text or caption
     // ctx.command() — command name without / and @BotName
-    // ctx.chat_id() — chat ID from message or callback query
-    // ctx.from_id() — sender user ID
+    // ctx.chat_id() — ID of the chat, for every update that names one
+    // ctx.from_id() — ID of the user the update comes from
     // ctx.reply(t)  — send a reply to the current message
 
     if let Some(r) = ctx.reply("Got it!") {
@@ -339,6 +361,22 @@ async fn my_handler(ctx: Context) -> BotResult<()> {
     Ok(())
 }
 ```
+
+The other helpers are for one kind of update. For any other, they return `None`, `false` or an error:
+
+| Helper                                             | What it gives                                                         |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `ctx.message()`                                    | The message, also the one under a pressed button                      |
+| `ctx.callback_query()`, `ctx.inline_query()`       | The query                                                             |
+| `ctx.reply_ephemeral(t)`                           | A reply that only the user who pressed the button can see             |
+| `ctx.is_ephemeral()`, `ctx.ephemeral_message_id()` | Whether the message is ephemeral, and its ID                          |
+| `ctx.stopped_message_generation()`                 | The draft that a user stopped                                         |
+| `ctx.widget_query()`, `ctx.shared_widget_query()`  | The query from a widget. Signatures and transactions are not verified |
+| `ctx.widget_data()`                                | The data of a plain widget query, shared or not                       |
+| `ctx.answer_widget_query()`                        | An answer to the widget, which waits 15 seconds for it                |
+| `ctx.tma_data()`                                   | Data sent by a Mini App, with the `tma` feature                       |
+
+In a chat of a connected business account, `ctx.reply` writes to the customer on behalf of that account. It returns `None` for what the account itself sent, whether its owner typed the message or a bot did.
 
 Handlers can also be closures:
 
@@ -564,8 +602,10 @@ No `provider_token` is needed for Stars. The `amount` is in whole Stars.
 ### Handling purchases
 
 ```rust
+use rustigram_types::update::UpdateKind;
+
 async fn handle_pre_checkout(ctx: Context) -> BotResult<()> {
-    if let Some(q) = ctx.update.kind.as_pre_checkout_query() {
+    if let UpdateKind::PreCheckoutQuery(q) = &ctx.update.kind {
         ctx.bot
             .answer_pre_checkout_query(&q.id, true)
             .await?;
@@ -696,15 +736,16 @@ err.retry_after()       // Some(secs) when rate-limited
 
 The `examples/` directory contains complete runnable bots:
 
-| Example             | Description                               |
-| ------------------- | ----------------------------------------- |
-| `echo_bot`          | Minimal bot — echoes any message back     |
-| `inline_keyboard`   | Inline buttons and callback query routing |
-| `webhook_bot`       | Production webhook server setup           |
-| `state_machine`     | Multi-step conversation with FSM          |
-| `ephemeral_message` | Ephemeral replies — send, edit, delete    |
-| `rich_blocks`       | Rich message built from `InputRichBlock`s |
+| Example             | Description                                  |
+| ------------------- | -------------------------------------------- |
+| `echo_bot`          | Minimal bot — echoes any message back        |
+| `inline_keyboard`   | Inline buttons and callback query routing    |
+| `webhook_bot`       | Production webhook server setup              |
+| `state_machine`     | Multi-step conversation with FSM             |
+| `ephemeral_message` | Ephemeral replies — send, edit, delete       |
+| `rich_blocks`       | Rich message built from `InputRichBlock`s    |
 | `service_messages`  | Video chats, boosts, forum topics, giveaways |
+| `widget_counter`    | HTML widget whose button queries the bot     |
 
 Run any example:
 
@@ -733,6 +774,10 @@ cargo test --workspace
 | `conformance_values`         | Every documented string value is accepted                               |
 | `spec_snapshot`              | The committed Bot API spec is sound and current                         |
 | `unknown_kinds`              | A kind this version does not know never costs the whole message         |
+| `sealed_types`               | Sealed types can be built in full from outside the crate                |
+| `chat_profiles`              | TON wallet cards and share themes in a `getChat` reply                  |
+| `rich_messages`              | Rich message kinds from Bot API 10.3 to 10.5, with real content         |
+| `service_messages`           | Service messages from Bot API 10.3 to 10.5, with real content           |
 | `debug_redaction`            | Payment provider tokens stay out of `Debug` output                      |
 | `types_tests`                | Serde round-trips, service messages, union dispatch, `Update`           |
 | `client_tests`               | Token validation, error types, client config                            |
@@ -741,12 +786,24 @@ cargo test --workspace
 | `optional_parameters`        | Every optional parameter reaches Telegram                               |
 | `media_send_paths`           | Media options arrive for uploads as well as for file IDs and URLs       |
 | `upload_paths`               | Uploads that are not media sends                                        |
+| `attached_media`             | Albums, paid media and media edits upload their files                   |
+| `rich_uploads`               | Rich messages upload their files, however deep they are                 |
+| `ephemeral_sends`            | An ephemeral message names its receiver, whatever sends it              |
+| `ephemeral_edits`            | Edits of ephemeral messages send the content and its files              |
+| `inline_edits`               | Edits of inline messages return `true`, other edits the message         |
+| `bot_settings`               | `setMySettings` changes only what the caller set                        |
+| `widgets`                    | The widget methods send each option under its own name                  |
 | `response_handling`          | Flood control, error replies, broken responses                          |
 | `test_environment`           | Requests to Telegram's test environment                                 |
 | `token_redaction`            | The bot token stays out of errors and `Debug` output                    |
 | `mock_harness`               | The mock server the request tests use                                   |
 | `dispatcher_tests`           | All filters, combinators, `Context` helpers, state storage              |
 | `dispatch_routing`           | Which handler runs, and what happens when one fails                     |
+| `business_replies`           | `ctx.reply` in chats of a business account, and when it stays quiet     |
+| `ephemeral_reply`            | `ctx.reply_ephemeral` reaches only the user who pressed the button      |
+| `rich_message_buttons`       | Buttons in rich messages arrive as callback queries                     |
+| `stopped_generation`         | Stopping a draft reaches the bot, and the bot can answer                |
+| `widget_queries`             | Widget queries reach the right handler and can be answered              |
 | `update_sources`             | Long polling and the webhook server                                     |
 | `vectors`                    | Mini App initData validation against fixed vectors                      |
 | `version_numbers`            | README, `lib.rs`, and `Cargo.toml` versions agree                       |

@@ -75,7 +75,7 @@ fn snapshot_version_matches_what_the_crate_claims() {
     let spec = common::load_full();
     let readme = include_str!("../../../README.md");
 
-    // The README writes it as "10.2 (July 2026)"; only the version compares.
+    // The README writes it as "10.5 (November 2026)"; only the version compares.
     let claimed = readme
         .lines()
         .find_map(|l| l.strip_prefix("**Supported Bot API version:**"))
