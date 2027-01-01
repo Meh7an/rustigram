@@ -334,6 +334,9 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
         "from": { "id": 7, "is_bot": false, "first_name": "T" },
         "text": "hi"
     });
+    // In a business chat, a message from anyone but the customer is the account's own.
+    let mut from_customer = msg.clone();
+    from_customer["from"]["id"] = json!(42);
     let from = json!({ "id": 7, "is_bot": false, "first_name": "T" });
     let chat_json = json!({ "id": 42, "type": "private" });
     let member = json!({ "status": "member", "user": from });
@@ -344,8 +347,8 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
         kind!(EditedMessage, msg.clone()),
         kind!(ChannelPost, msg.clone()),
         kind!(EditedChannelPost, msg.clone()),
-        kind!(BusinessMessage, msg.clone()),
-        kind!(EditedBusinessMessage, msg.clone()),
+        kind!(BusinessMessage, from_customer.clone()),
+        kind!(EditedBusinessMessage, from_customer),
         kind!(
             InlineQuery,
             json!({ "id": "1", "from": from, "query": "q", "offset": "" })

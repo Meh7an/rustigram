@@ -289,10 +289,11 @@ impl Context {
     /// then does not post in a group because someone joined it. To write there
     /// anyway, pass [`Context::chat_id`] to [`BotClient::send_message`].
     ///
-    /// Also `None` for a business message that a bot wrote, so that such a handler
-    /// does not answer its own replies.
+    /// Also `None` for a business message that the account itself sent, whether its
+    /// owner typed it or a bot did. Telegram sends the bot what the owner types too, and
+    /// such a handler would answer that in front of the customer.
     pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
-        if self.only_reports_a_change() || self.is_written_by_a_business_bot() {
+        if self.only_reports_a_change() || self.is_sent_by_the_business_account() {
             return None;
         }
         let chat_id = self.chat_id()?;
@@ -328,14 +329,19 @@ impl Context {
         )
     }
 
-    /// Whether the update is a message that a bot wrote for a business account.
+    /// Whether the update is a message that a business account sent, whether its owner
+    /// typed it or a bot did.
+    ///
+    /// Business chats are private chats, and the ID of a private chat is the ID of the
+    /// other person in it. So a message from anyone else is from the account.
     ///
     /// A button press does not count, although the message under the button is one the
-    /// bot wrote. There it is the customer who waits for a reply.
-    fn is_written_by_a_business_bot(&self) -> bool {
+    /// account sent. There it is the customer who waits for a reply.
+    fn is_sent_by_the_business_account(&self) -> bool {
         match &self.update.kind {
             UpdateKind::BusinessMessage(m) | UpdateKind::EditedBusinessMessage(m) => {
                 m.sender_business_bot.is_some()
+                    || m.from.as_ref().is_some_and(|from| from.id != m.chat.id)
             }
             _ => false,
         }

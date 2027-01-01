@@ -38,6 +38,13 @@ fn written_by_a_bot() -> Value {
     message
 }
 
+/// A message that the owner of the business account typed by hand.
+fn written_by_the_owner() -> Value {
+    let mut message = business_message();
+    message["from"] = json!({ "id": 7, "is_bot": false, "first_name": "Owner" });
+    message
+}
+
 /// A press on a button under `message`.
 fn press(message: Value) -> Value {
     json!({
@@ -76,6 +83,7 @@ async fn a_reply_to_a_business_message_carries_its_connection() {
         ("edited_business_message", business_message()),
         ("callback_query", press(business_message())),
         ("callback_query", press(written_by_a_bot())),
+        ("callback_query", press(written_by_the_owner())),
     ] {
         let sent = reply_to(name, content).await;
         let expected = json!({
@@ -117,5 +125,19 @@ fn a_bot_does_not_reply_to_what_a_bot_wrote() {
         let ctx = Context::new(update(name, written_by_a_bot()), client());
         assert!(ctx.reply("Until six").is_none(), "{name}");
         assert_eq!(ctx.chat_id(), Some(ChatId::Id(42)), "{name}");
+    }
+}
+
+/// What the owner of the business account types by hand gets no reply.
+///
+/// Telegram sends it to the bot like a message from the customer. Only `from` tells
+/// them apart: in a business chat its ID is the chat's ID only for the customer.
+#[test]
+fn a_bot_does_not_reply_to_the_owner_of_the_account() {
+    for name in ["business_message", "edited_business_message"] {
+        let ctx = Context::new(update(name, written_by_the_owner()), client());
+        assert!(ctx.reply("Until six").is_none(), "{name}");
+        assert_eq!(ctx.chat_id(), Some(ChatId::Id(42)), "{name}");
+        assert_eq!(ctx.from_id(), Some(7), "{name}");
     }
 }

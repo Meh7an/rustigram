@@ -37,9 +37,12 @@ pub enum UpdateKind {
     ChannelPost(Message),
     /// New version of a channel post.
     EditedChannelPost(Message),
-    /// A message from a business account.
+    /// New message in a chat of a connected business account.
+    ///
+    /// Either side can have sent it: the customer, or the account itself. In the first
+    /// case the ID of `from` is the ID of the chat.
     BusinessMessage(Message),
-    /// Edited message from a business account.
+    /// New version of a message in a chat of a connected business account.
     EditedBusinessMessage(Message),
     /// New incoming inline query.
     InlineQuery(InlineQuery),
