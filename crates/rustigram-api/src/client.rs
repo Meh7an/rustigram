@@ -918,7 +918,7 @@ impl BotClient {
         &self,
         inline_message_id: impl Into<String>,
         text: impl Into<String>,
-    ) -> EditMessageText {
+    ) -> EditMessageText<bool> {
         EditMessageText::inline(self.clone(), inline_message_id, text)
     }
     /// Calls `editMessageText` to replace a chat message with rich formatted content.
@@ -935,7 +935,7 @@ impl BotClient {
         &self,
         inline_message_id: impl Into<String>,
         rich_message: rustigram_types::rich_message::InputRichMessage,
-    ) -> EditMessageText {
+    ) -> EditMessageText<bool> {
         EditMessageText::inline_rich(self.clone(), inline_message_id, rich_message)
     }
     /// Calls `editMessageCaption` — edits the caption of a media message.
@@ -950,7 +950,7 @@ impl BotClient {
     pub fn edit_inline_message_caption(
         &self,
         inline_message_id: impl Into<String>,
-    ) -> EditMessageCaption {
+    ) -> EditMessageCaption<bool> {
         EditMessageCaption::inline(self.clone(), inline_message_id)
     }
     /// Calls `editMessageMedia` — replaces the media content of a message.
@@ -968,7 +968,7 @@ impl BotClient {
         &self,
         inline_message_id: impl Into<String>,
         media: rustigram_types::file::InputMedia,
-    ) -> EditMessageMedia {
+    ) -> EditMessageMedia<bool> {
         EditMessageMedia::inline(self.clone(), inline_message_id, media)
     }
     /// Calls `editMessageReplyMarkup` — replaces the inline keyboard of a message.
@@ -983,7 +983,7 @@ impl BotClient {
     pub fn edit_inline_message_reply_markup(
         &self,
         inline_message_id: impl Into<String>,
-    ) -> EditMessageReplyMarkup {
+    ) -> EditMessageReplyMarkup<bool> {
         EditMessageReplyMarkup::inline(self.clone(), inline_message_id)
     }
     /// Calls `editEphemeralMessageText` — edits the text of an ephemeral message (Bot API 10.2).
@@ -1108,7 +1108,7 @@ impl BotClient {
         inline_message_id: impl Into<String>,
         latitude: f64,
         longitude: f64,
-    ) -> EditMessageLiveLocation {
+    ) -> EditMessageLiveLocation<bool> {
         EditMessageLiveLocation::inline(self.clone(), inline_message_id, latitude, longitude)
     }
     /// Calls `stopMessageLiveLocation` — stops a live location from updating.
@@ -1123,7 +1123,7 @@ impl BotClient {
     pub fn stop_inline_message_live_location(
         &self,
         inline_message_id: impl Into<String>,
-    ) -> StopMessageLiveLocation {
+    ) -> StopMessageLiveLocation<bool> {
         StopMessageLiveLocation::inline(self.clone(), inline_message_id)
     }
 

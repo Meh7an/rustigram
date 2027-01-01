@@ -114,6 +114,10 @@ struct Builder {
 }
 
 fn builders(source: &str) -> Vec<Builder> {
+    // The edit builders are generic over what they return. Without the type
+    // parameter, `impl<R> EditMessageText<R> {` reads like any other impl.
+    let source = &source.replace("\nimpl<R> ", "\nimpl ").replace("<R>", "");
+
     // builder -> params struct
     let mut params_of: BTreeMap<String, String> = BTreeMap::new();
     let mut from = 0;

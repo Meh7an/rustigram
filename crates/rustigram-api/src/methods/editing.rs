@@ -1,6 +1,8 @@
 use std::future::{Future, IntoFuture};
+use std::marker::PhantomData;
 use std::pin::Pin;
 
+use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 use rustigram_types::checklist::InputChecklist;
@@ -18,7 +20,7 @@ use crate::multipart::Attachments;
 
 /// Generates an `IntoFuture` impl that calls `BotClient::post_json`.
 macro_rules! impl_into_future {
-    ($builder:ident, $return_ty:ty, $method:literal) => {
+    ($builder:ty, $return_ty:ty, $method:literal) => {
         impl IntoFuture for $builder {
             type Output = Result<$return_ty>;
             type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
@@ -49,6 +51,25 @@ pub enum EditTarget {
     },
 }
 
+impl EditTarget {
+    fn chat(chat_id: impl Into<ChatId>, message_id: i64) -> Self {
+        Self::Chat {
+            chat_id: chat_id.into(),
+            message_id,
+        }
+    }
+
+    fn inline(inline_message_id: impl Into<String>) -> Self {
+        Self::Inline {
+            inline_message_id: inline_message_id.into(),
+        }
+    }
+}
+
+// The six builders that take an `EditTarget` are generic over what Telegram
+// returns: the edited `Message` if it is in a chat, and `True` if it is an
+// inline message. The constructor picks the type together with the target.
+
 // ─── editMessageText ──────────────────────────────────────────────────────────
 
 #[derive(Serialize)]
@@ -74,9 +95,12 @@ struct EditMessageTextParams {
 }
 
 /// Builder for the [`editMessageText`](https://core.telegram.org/bots/api#editmessagetext) method.
-pub struct EditMessageText {
+///
+/// Returns the edited [`Message`], or `true` for an inline message.
+pub struct EditMessageText<R = Message> {
     client: BotClient,
     params: EditMessageTextParams,
+    returns: PhantomData<fn() -> R>,
 }
 
 impl EditMessageText {
@@ -86,43 +110,8 @@ impl EditMessageText {
         message_id: i64,
         text: impl Into<String>,
     ) -> Self {
-        Self {
-            client,
-            params: EditMessageTextParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                text: Some(text.into()),
-                rich_message: None,
-                business_connection_id: None,
-                parse_mode: None,
-                entities: None,
-                link_preview_options: None,
-                reply_markup: None,
-            },
-        }
-    }
-    pub(crate) fn inline(
-        client: BotClient,
-        inline_message_id: impl Into<String>,
-        text: impl Into<String>,
-    ) -> Self {
-        Self {
-            client,
-            params: EditMessageTextParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
-                text: Some(text.into()),
-                rich_message: None,
-                business_connection_id: None,
-                parse_mode: None,
-                entities: None,
-                link_preview_options: None,
-                reply_markup: None,
-            },
-        }
+        let target = EditTarget::chat(chat_id, message_id);
+        Self::new(client, target, Some(text.into()), None)
     }
     /// Targets a chat message for editing with a rich message.
     pub(crate) fn in_chat_rich(
@@ -131,22 +120,19 @@ impl EditMessageText {
         message_id: i64,
         rich_message: InputRichMessage,
     ) -> Self {
-        Self {
-            client,
-            params: EditMessageTextParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                text: None,
-                rich_message: Some(rich_message),
-                business_connection_id: None,
-                parse_mode: None,
-                entities: None,
-                link_preview_options: None,
-                reply_markup: None,
-            },
-        }
+        let target = EditTarget::chat(chat_id, message_id);
+        Self::new(client, target, None, Some(rich_message))
+    }
+}
+
+impl EditMessageText<bool> {
+    pub(crate) fn inline(
+        client: BotClient,
+        inline_message_id: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Self {
+        let target = EditTarget::inline(inline_message_id);
+        Self::new(client, target, Some(text.into()), None)
     }
     /// Targets an inline message for editing with a rich message.
     pub(crate) fn inline_rich(
@@ -154,20 +140,31 @@ impl EditMessageText {
         inline_message_id: impl Into<String>,
         rich_message: InputRichMessage,
     ) -> Self {
+        let target = EditTarget::inline(inline_message_id);
+        Self::new(client, target, None, Some(rich_message))
+    }
+}
+
+impl<R> EditMessageText<R> {
+    fn new(
+        client: BotClient,
+        target: EditTarget,
+        text: Option<String>,
+        rich_message: Option<InputRichMessage>,
+    ) -> Self {
         Self {
             client,
             params: EditMessageTextParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
-                text: None,
-                rich_message: Some(rich_message),
+                target,
+                text,
+                rich_message,
                 business_connection_id: None,
                 parse_mode: None,
                 entities: None,
                 link_preview_options: None,
                 reply_markup: None,
             },
+            returns: PhantomData,
         }
     }
     /// Sets the text parse mode (`MarkdownV2`, `HTML`, or `Markdown`).
@@ -198,6 +195,7 @@ impl EditMessageText {
 }
 
 impl_into_future!(EditMessageText, Message, "editMessageText");
+impl_into_future!(EditMessageText<bool>, bool, "editMessageText");
 
 // ─── editMessageCaption ───────────────────────────────────────────────────────
 
@@ -220,36 +218,32 @@ struct EditMessageCaptionParams {
 }
 
 /// Builder for the [`editMessageCaption`](https://core.telegram.org/bots/api#editmessagecaption) method.
-pub struct EditMessageCaption {
+///
+/// Returns the edited [`Message`], or `true` for an inline message.
+pub struct EditMessageCaption<R = Message> {
     client: BotClient,
     params: EditMessageCaptionParams,
+    returns: PhantomData<fn() -> R>,
 }
 
 impl EditMessageCaption {
     pub(crate) fn in_chat(client: BotClient, chat_id: impl Into<ChatId>, message_id: i64) -> Self {
-        Self {
-            client,
-            params: EditMessageCaptionParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                business_connection_id: None,
-                caption: None,
-                parse_mode: None,
-                caption_entities: None,
-                show_caption_above_media: None,
-                reply_markup: None,
-            },
-        }
+        Self::new(client, EditTarget::chat(chat_id, message_id))
     }
+}
+
+impl EditMessageCaption<bool> {
     pub(crate) fn inline(client: BotClient, inline_message_id: impl Into<String>) -> Self {
+        Self::new(client, EditTarget::inline(inline_message_id))
+    }
+}
+
+impl<R> EditMessageCaption<R> {
+    fn new(client: BotClient, target: EditTarget) -> Self {
         Self {
             client,
             params: EditMessageCaptionParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
+                target,
                 business_connection_id: None,
                 caption: None,
                 parse_mode: None,
@@ -257,6 +251,7 @@ impl EditMessageCaption {
                 show_caption_above_media: None,
                 reply_markup: None,
             },
+            returns: PhantomData,
         }
     }
     /// Sets the new caption text (0–1024 characters).
@@ -292,6 +287,7 @@ impl EditMessageCaption {
 }
 
 impl_into_future!(EditMessageCaption, Message, "editMessageCaption");
+impl_into_future!(EditMessageCaption<bool>, bool, "editMessageCaption");
 
 // ─── editMessageMedia ─────────────────────────────────────────────────────────
 
@@ -312,11 +308,15 @@ struct EditMessageMediaParams {
 /// Edits the media content of a message (animation, audio, document, photo, or video).
 ///
 /// The media can be a `file_id`, an HTTP URL, or a new file added with
-/// [`attach`](Self::attach).
-pub struct EditMessageMedia {
+/// [`attach`](EditMessageMedia::attach). Telegram takes no new file for an inline
+/// message.
+///
+/// Returns the edited [`Message`], or `true` for an inline message.
+pub struct EditMessageMedia<R = Message> {
     client: BotClient,
     params: EditMessageMediaParams,
     attachments: Attachments,
+    returns: PhantomData<fn() -> R>,
 }
 
 impl EditMessageMedia {
@@ -326,36 +326,39 @@ impl EditMessageMedia {
         message_id: i64,
         media: InputMedia,
     ) -> Self {
-        Self {
-            client,
-            params: EditMessageMediaParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                media,
-                business_connection_id: None,
-                reply_markup: None,
-            },
-            attachments: Attachments::new(),
-        }
+        Self::new(client, EditTarget::chat(chat_id, message_id), media)
     }
+    /// Uploads a new file, which the media refers to as `attach://<name>`.
+    ///
+    /// Works as [`EditEphemeralMessageMedia::attach`], which has an example.
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
+    }
+}
+
+impl EditMessageMedia<bool> {
     pub(crate) fn inline(
         client: BotClient,
         inline_message_id: impl Into<String>,
         media: InputMedia,
     ) -> Self {
+        Self::new(client, EditTarget::inline(inline_message_id), media)
+    }
+}
+
+impl<R> EditMessageMedia<R> {
+    fn new(client: BotClient, target: EditTarget, media: InputMedia) -> Self {
         Self {
             client,
             params: EditMessageMediaParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
+                target,
                 media,
                 business_connection_id: None,
                 reply_markup: None,
             },
             attachments: Attachments::new(),
+            returns: PhantomData,
         }
     }
     /// Business connection ID for editing a message sent on behalf of a business account.
@@ -368,18 +371,13 @@ impl EditMessageMedia {
         self.params.reply_markup = Some(m);
         self
     }
-    /// Uploads a new file, which the media refers to as `attach://<name>`.
-    ///
-    /// Works as [`EditEphemeralMessageMedia::attach`], which has an example. Not
-    /// for inline messages: Telegram takes only a `file_id` or a URL there.
-    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
-        self.attachments.insert(name.into(), file);
-        self
-    }
 }
 
-impl IntoFuture for EditMessageMedia {
-    type Output = Result<Message>;
+impl<R> IntoFuture for EditMessageMedia<R>
+where
+    R: DeserializeOwned + Send + 'static,
+{
+    type Output = Result<R>;
     type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
 
     fn into_future(self) -> Self::IntoFuture {
@@ -409,35 +407,36 @@ struct EditMessageReplyMarkupParams {
 }
 
 /// Builder for the [`editMessageReplyMarkup`](https://core.telegram.org/bots/api#editmessagereplymarkup) method.
-pub struct EditMessageReplyMarkup {
+///
+/// Returns the edited [`Message`], or `true` for an inline message.
+pub struct EditMessageReplyMarkup<R = Message> {
     client: BotClient,
     params: EditMessageReplyMarkupParams,
+    returns: PhantomData<fn() -> R>,
 }
 
 impl EditMessageReplyMarkup {
     pub(crate) fn in_chat(client: BotClient, chat_id: impl Into<ChatId>, message_id: i64) -> Self {
-        Self {
-            client,
-            params: EditMessageReplyMarkupParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                business_connection_id: None,
-                reply_markup: None,
-            },
-        }
+        Self::new(client, EditTarget::chat(chat_id, message_id))
     }
+}
+
+impl EditMessageReplyMarkup<bool> {
     pub(crate) fn inline(client: BotClient, inline_message_id: impl Into<String>) -> Self {
+        Self::new(client, EditTarget::inline(inline_message_id))
+    }
+}
+
+impl<R> EditMessageReplyMarkup<R> {
+    fn new(client: BotClient, target: EditTarget) -> Self {
         Self {
             client,
             params: EditMessageReplyMarkupParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
+                target,
                 business_connection_id: None,
                 reply_markup: None,
             },
+            returns: PhantomData,
         }
     }
     /// Attaches a reply markup (inline keyboard, reply keyboard, etc.).
@@ -458,6 +457,7 @@ impl EditMessageReplyMarkup {
 }
 
 impl_into_future!(EditMessageReplyMarkup, Message, "editMessageReplyMarkup");
+impl_into_future!(EditMessageReplyMarkup<bool>, bool, "editMessageReplyMarkup");
 
 // ─── editEphemeralMessageText ─────────────────────────────────────────────────
 
@@ -957,9 +957,12 @@ struct EditMessageLiveLocationParams {
 }
 
 /// Builder for the [`editMessageLiveLocation`](https://core.telegram.org/bots/api#editmessagelivelocation) method.
-pub struct EditMessageLiveLocation {
+///
+/// Returns the edited [`Message`], or `true` for an inline message.
+pub struct EditMessageLiveLocation<R = Message> {
     client: BotClient,
     params: EditMessageLiveLocationParams,
+    returns: PhantomData<fn() -> R>,
 }
 
 impl EditMessageLiveLocation {
@@ -970,36 +973,29 @@ impl EditMessageLiveLocation {
         latitude: f64,
         longitude: f64,
     ) -> Self {
-        Self {
-            client,
-            params: EditMessageLiveLocationParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                latitude,
-                longitude,
-                live_period: None,
-                horizontal_accuracy: None,
-                heading: None,
-                proximity_alert_radius: None,
-                reply_markup: None,
-                business_connection_id: None,
-            },
-        }
+        let target = EditTarget::chat(chat_id, message_id);
+        Self::new(client, target, latitude, longitude)
     }
+}
+
+impl EditMessageLiveLocation<bool> {
     pub(crate) fn inline(
         client: BotClient,
         inline_message_id: impl Into<String>,
         latitude: f64,
         longitude: f64,
     ) -> Self {
+        let target = EditTarget::inline(inline_message_id);
+        Self::new(client, target, latitude, longitude)
+    }
+}
+
+impl<R> EditMessageLiveLocation<R> {
+    fn new(client: BotClient, target: EditTarget, latitude: f64, longitude: f64) -> Self {
         Self {
             client,
             params: EditMessageLiveLocationParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
+                target,
                 latitude,
                 longitude,
                 live_period: None,
@@ -1009,6 +1005,7 @@ impl EditMessageLiveLocation {
                 reply_markup: None,
                 business_connection_id: None,
             },
+            returns: PhantomData,
         }
     }
     /// Sets how long the location stays live, in seconds (60–86400).
@@ -1044,6 +1041,11 @@ impl EditMessageLiveLocation {
 }
 
 impl_into_future!(EditMessageLiveLocation, Message, "editMessageLiveLocation");
+impl_into_future!(
+    EditMessageLiveLocation<bool>,
+    bool,
+    "editMessageLiveLocation"
+);
 
 // ─── stopMessageLiveLocation ──────────────────────────────────────────────────
 
@@ -1058,35 +1060,36 @@ struct StopMessageLiveLocationParams {
 }
 
 /// Builder for the [`stopMessageLiveLocation`](https://core.telegram.org/bots/api#stopmessagelivelocation) method.
-pub struct StopMessageLiveLocation {
+///
+/// Returns the edited [`Message`], or `true` for an inline message.
+pub struct StopMessageLiveLocation<R = Message> {
     client: BotClient,
     params: StopMessageLiveLocationParams,
+    returns: PhantomData<fn() -> R>,
 }
 
 impl StopMessageLiveLocation {
     pub(crate) fn in_chat(client: BotClient, chat_id: impl Into<ChatId>, message_id: i64) -> Self {
-        Self {
-            client,
-            params: StopMessageLiveLocationParams {
-                target: EditTarget::Chat {
-                    chat_id: chat_id.into(),
-                    message_id,
-                },
-                reply_markup: None,
-                business_connection_id: None,
-            },
-        }
+        Self::new(client, EditTarget::chat(chat_id, message_id))
     }
+}
+
+impl StopMessageLiveLocation<bool> {
     pub(crate) fn inline(client: BotClient, inline_message_id: impl Into<String>) -> Self {
+        Self::new(client, EditTarget::inline(inline_message_id))
+    }
+}
+
+impl<R> StopMessageLiveLocation<R> {
+    fn new(client: BotClient, target: EditTarget) -> Self {
         Self {
             client,
             params: StopMessageLiveLocationParams {
-                target: EditTarget::Inline {
-                    inline_message_id: inline_message_id.into(),
-                },
+                target,
                 reply_markup: None,
                 business_connection_id: None,
             },
+            returns: PhantomData,
         }
     }
     /// Attaches a reply markup (inline keyboard, reply keyboard, etc.).
@@ -1102,3 +1105,8 @@ impl StopMessageLiveLocation {
 }
 
 impl_into_future!(StopMessageLiveLocation, Message, "stopMessageLiveLocation");
+impl_into_future!(
+    StopMessageLiveLocation<bool>,
+    bool,
+    "stopMessageLiveLocation"
+);
