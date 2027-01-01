@@ -278,20 +278,32 @@ impl Context {
     /// to the message with the widget. That does not answer the query itself, which
     /// [`Context::answer_widget_query`] does.
     ///
+    /// **In a chat of a connected business account, the reply goes out on behalf of
+    /// that account, so the customer receives it.** This holds for business messages
+    /// and for presses on buttons under them. To keep a catch-all handler out of those
+    /// chats, check [`Message::business_connection_id`] first.
+    ///
     /// Returns `None` when the update has no associated chat, and when it only
     /// reports a change in one: a membership, a join request, a reaction, a boost or
     /// deleted business messages. A catch-all handler that replies to everything
     /// then does not post in a group because someone joined it. To write there
     /// anyway, pass [`Context::chat_id`] to [`BotClient::send_message`].
+    ///
+    /// Also `None` for a business message that a bot wrote, so that such a handler
+    /// does not answer its own replies.
     pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
-        if self.only_reports_a_change() {
+        if self.only_reports_a_change() || self.is_written_by_a_business_bot() {
             return None;
         }
         let chat_id = self.chat_id()?;
         let mut builder = self.bot.send_message(chat_id, text);
+        let message = self.message();
         let widget_message = self.widget_query().and_then(|q| q.message_id);
-        if let Some(id) = self.message().map(|m| m.message_id).or(widget_message) {
+        if let Some(id) = message.map(|m| m.message_id).or(widget_message) {
             builder = builder.reply_to(id);
+        }
+        if let Some(id) = message.and_then(|m| m.business_connection_id.as_deref()) {
+            builder = builder.business_connection_id(id);
         }
         let stopped = self.stopped_message_generation();
         if let Some(thread_id) = stopped.and_then(|s| s.message_thread_id) {
@@ -314,6 +326,19 @@ impl Context {
                 | UpdateKind::RemovedChatBoost(_)
                 | UpdateKind::DeletedBusinessMessages(_)
         )
+    }
+
+    /// Whether the update is a message that a bot wrote for a business account.
+    ///
+    /// A button press does not count, although the message under the button is one the
+    /// bot wrote. There it is the customer who waits for a reply.
+    fn is_written_by_a_business_bot(&self) -> bool {
+        match &self.update.kind {
+            UpdateKind::BusinessMessage(m) | UpdateKind::EditedBusinessMessage(m) => {
+                m.sender_business_bot.is_some()
+            }
+            _ => false,
+        }
     }
 
     /// Replies to a button press with a message that only the user who pressed
