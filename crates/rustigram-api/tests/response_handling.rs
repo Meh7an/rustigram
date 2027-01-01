@@ -255,6 +255,44 @@ async fn a_malformed_body_maps_to_a_decode_error() {
     );
 }
 
+/// A decode error names the wrong field, and never quotes what was in it.
+///
+/// Errors end up in logs, and a value can be a private message. Uploads have their
+/// own send path, so both are checked.
+#[tokio::test]
+async fn a_decode_error_names_the_field_but_not_its_value() {
+    let without_chat = json!({ "message_id": 1, "date": 1_700_000_000 });
+    let mut with_text_as_date = message();
+    with_text_as_date["date"] = json!("a private text");
+
+    for (reply, expected) in [
+        (without_chat, "missing field `chat`"),
+        (with_text_as_date, "invalid type: string, expected i64"),
+    ] {
+        let (server, client) = mock::spawn().await;
+        mock::mount_ok(&server, "sendMessage", reply.clone()).await;
+        mock::mount_ok(&server, "sendPhoto", reply).await;
+
+        let call = client.send_message(42_i64, "hi").await.unwrap_err();
+        let upload = client
+            .send_photo(42_i64, mock::fixtures::uploaded_file())
+            .await
+            .unwrap_err();
+
+        for error in [call, upload] {
+            let text = error.to_string();
+            assert!(
+                text.starts_with(&format!("Response decode error: {expected}")),
+                "the error does not say {expected:?}: {text}"
+            );
+            assert!(
+                !format!("{error:?}").contains("private"),
+                "the error quotes the value: {error:?}"
+            );
+        }
+    }
+}
+
 // ─── Flood control ───────────────────────────────────────────────────────────
 
 /// A 429 is retried, and the second attempt's success is returned.

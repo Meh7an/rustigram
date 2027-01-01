@@ -50,6 +50,34 @@ pub enum Error {
     MissingParam(&'static str),
 }
 
+/// Describes a decode error without the value that caused it.
+///
+/// serde quotes a value it did not expect in full, as in
+/// `invalid type: string "hello", expected i64`. Only its type is kept. The name
+/// of an unknown variant stays, because Telegram chose it rather than a user,
+/// and it says what this crate is missing.
+///
+/// Public only for `rustigram-bot`, which logs the updates it skips with it.
+#[doc(hidden)]
+#[must_use]
+pub fn decode_reason(error: &serde_json::Error) -> String {
+    let message = error.to_string();
+    let Some((problem @ ("invalid type" | "invalid value"), detail)) = message.split_once(": ")
+    else {
+        return message;
+    };
+    // Split at the last match, because the value can contain this text too.
+    let Some((received, expected)) = detail.rsplit_once(", expected ") else {
+        return problem.to_owned();
+    };
+    let received_type = received
+        .split(['"', '`'])
+        .next()
+        .unwrap_or_default()
+        .trim_end();
+    format!("{problem}: {received_type}, expected {expected}")
+}
+
 /// Written by hand rather than derived with `#[from]`, which would keep the
 /// request URL and with it the bot token. Convert with `?` or this, never with
 /// `Error::Http` directly.
@@ -62,8 +90,13 @@ impl From<reqwest::Error> for Error {
 impl Error {
     /// Builds [`Error::Decode`] from a `reqwest` error, without the request URL
     /// and the bot token in it.
+    ///
+    /// The text of a `reqwest` error does not include its cause, and only the cause
+    /// says which field is wrong.
     pub(crate) fn decode(error: reqwest::Error) -> Self {
-        Self::Decode(error.without_url().to_string())
+        let error = error.without_url();
+        let cause = std::error::Error::source(&error).and_then(|e| e.downcast_ref());
+        Self::Decode(cause.map_or_else(|| error.to_string(), decode_reason))
     }
 
     /// Returns `true` if this is a flood-control error (429).

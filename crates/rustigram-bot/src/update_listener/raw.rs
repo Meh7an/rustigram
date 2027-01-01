@@ -1,3 +1,4 @@
+use rustigram_api::error::decode_reason;
 use rustigram_types::update::Update;
 use serde_json::Value;
 use tracing::error;
@@ -22,7 +23,7 @@ pub(super) fn decode_or_skip(raw: RawUpdate) -> Option<Update> {
     match serde_json::from_value(raw) {
         Ok(update) => Some(update),
         Err(e) => {
-            let reason = reason(&e);
+            let reason = decode_reason(&e);
             match id {
                 Some(id) => error!(
                     "Skipped update {}, which could not be decoded: {}",
@@ -33,30 +34,6 @@ pub(super) fn decode_or_skip(raw: RawUpdate) -> Option<Update> {
             None
         }
     }
-}
-
-/// Describes a decode error without the value that caused it.
-///
-/// serde quotes a value it did not expect in full, as in
-/// `invalid type: string "hello", expected i64`. Only its type is kept. The name
-/// of an unknown variant stays, because Telegram chose it rather than a user,
-/// and it says what this crate is missing.
-fn reason(error: &serde_json::Error) -> String {
-    let message = error.to_string();
-    let Some((problem @ ("invalid type" | "invalid value"), detail)) = message.split_once(": ")
-    else {
-        return message;
-    };
-    // Split at the last match, because the value can contain this text too.
-    let Some((received, expected)) = detail.rsplit_once(", expected ") else {
-        return problem.to_owned();
-    };
-    let received_type = received
-        .split(['"', '`'])
-        .next()
-        .unwrap_or_default()
-        .trim_end();
-    format!("{problem}: {received_type}, expected {expected}")
 }
 
 #[cfg(test)]
@@ -76,7 +53,7 @@ mod tests {
         raw["message"][field] = value;
         let error = serde_json::from_value::<Update>(raw)
             .expect_err("the field has the wrong type, so the update must not decode");
-        reason(&error)
+        decode_reason(&error)
     }
 
     /// A user's text never reaches the log, whatever it contains.
