@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Several supergroups, channels, and bots linked together around a shared
 /// topic or audience.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Community {
     /// Unique identifier for this community. May have more than 32
     /// significant bits — safe to store as a signed 64-bit integer or
@@ -18,6 +18,14 @@ pub struct Community {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommunityChatAdded {
     /// The new community to which the chat belongs.
+    pub community: Community,
+}
+
+/// A service message about a chat being joined by a user from a community.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CommunityChatJoined {
+    /// The community from which the chat was joined.
     pub community: Community,
 }
 

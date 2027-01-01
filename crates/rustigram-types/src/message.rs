@@ -3,9 +3,9 @@ use serde::{Deserialize, Serialize};
 use crate::background::ChatBackground;
 use crate::chat::{Chat, Location, Venue};
 use crate::checklist::{Checklist, ChecklistTasksAdded, ChecklistTasksDone};
-use crate::community::{CommunityChatAdded, CommunityChatRemoved};
+use crate::community::{CommunityChatAdded, CommunityChatJoined, CommunityChatRemoved};
 use crate::direct_messages::{
-    DirectMessagePriceChanged, DirectMessagesTopic, PaidMessagePriceChanged,
+    DirectMessagePriceChanged, DirectMessagesTopic, PaidMessagePriceChanged, PaidMessagesWaived,
 };
 use crate::file::{Animation, Audio, Document, LivePhoto, PhotoSize, Video, VideoNote, Voice};
 use crate::forum::{
@@ -28,6 +28,7 @@ use crate::suggested_post::{
     SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo,
     SuggestedPostPaid, SuggestedPostRefunded,
 };
+use crate::ton::TonWalletTransfer;
 use crate::unknown::{deserialize_by_type, UnknownKind};
 use crate::update::ChatBoostAdded;
 use crate::user::User;
@@ -314,6 +315,9 @@ pub struct Message {
     /// Service message: chat added to a Community.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub community_chat_added: Option<CommunityChatAdded>,
+    /// Service message: a user joined the chat from a Community.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub community_chat_joined: Option<CommunityChatJoined>,
     /// Service message: chat removed from a Community.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub community_chat_removed: Option<CommunityChatRemoved>,
@@ -344,6 +348,9 @@ pub struct Message {
     /// Refunded payment information (service message).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refunded_payment: Option<RefundedPayment>,
+    /// Service message: a transfer with a TON wallet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ton_wallet_transfer: Option<TonWalletTransfer>,
 
     // Web app
     /// Data from the Web App.
@@ -461,6 +468,10 @@ pub struct Message {
     /// Service message: the price for paid messages in the chat changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paid_message_price_changed: Option<PaidMessagePriceChanged>,
+    /// Service message: the sender used a link of the other user, which lets them
+    /// write to that user without paying Telegram Stars.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paid_messages_waived: Option<PaidMessagesWaived>,
 
     // Suggested post events
     /// Service message: a suggested post was approved.
@@ -1239,8 +1250,8 @@ pub struct MessageAutoDeleteTimerChanged {
 /// Service message: the user allowed the bot to write to them.
 ///
 /// Every field is optional, and which one is set says how access was granted:
-/// from a `requestWriteAccess` prompt, by launching a named Web App, or by
-/// adding the bot to the attachment menu.
+/// from a `requestWriteAccess` prompt, by launching a named Web App, by adding
+/// the bot to the attachment menu, or by an invitation from the bot's owner.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct WriteAccessAllowed {
@@ -1255,6 +1266,10 @@ pub struct WriteAccessAllowed {
     /// or side menu.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from_attachment_menu: Option<bool>,
+    /// The owner of the bot, if the owner invited the user to the private chat
+    /// with the bot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inviter: Option<User>,
 }
 
 /// A message that is no longer accessible to the bot.

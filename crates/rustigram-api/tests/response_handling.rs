@@ -120,6 +120,41 @@ async fn get_me_decodes_a_response_from_an_older_server() {
     assert_eq!(me.inline_query_placeholder, None);
 }
 
+/// The backdrops of a share theme arrive with their colors.
+///
+/// The spec snapshot holds no return types, so nothing else checks this one.
+#[tokio::test]
+async fn share_theme_backdrops_decode() {
+    let (server, client) = mock::spawn().await;
+    let colors = json!({
+        "center_color": 0x0036_3738,
+        "edge_color": 0x000e_0f0f,
+        "symbol_color": 0x006c_6868,
+        "text_color": 0x00ab_abab
+    });
+    mock::mount_ok(
+        &server,
+        "getChatShareThemeBackdrops",
+        json!({ "backdrops": [{ "id": 9, "name": "Onyx Black", "colors": colors }] }),
+    )
+    .await;
+
+    let found = client
+        .get_chat_share_theme_backdrops()
+        .await
+        .expect("the backdrops decode");
+
+    let [backdrop] = found.backdrops.as_slice() else {
+        panic!("unexpected backdrops: {:?}", found.backdrops)
+    };
+    assert_eq!(backdrop.id, 9);
+    assert_eq!(backdrop.name, "Onyx Black");
+    assert_eq!(serde_json::to_value(&backdrop.colors).unwrap(), colors);
+
+    let body = mock::json_body(&mock::only_request(&server).await);
+    assert_eq!(body, json!({}), "the method takes no parameters");
+}
+
 /// `ok: true` with a null result is an error, not a panic.
 ///
 /// Telegram does not normally do this, but a proxy or a local Bot API server

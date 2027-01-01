@@ -1,36 +1,4 @@
 {
-  "M4.2": {
-    "about": "Service messages, gifts, TON wallets and share themes",
-    "types": [
-      "ChatShareTheme",
-      "ChatShareThemeBackdrop",
-      "ChatShareThemeBackdrops",
-      "ChatShareThemeEmoji",
-      "ChatShareThemeUniqueGift",
-      "CommunityChatJoined",
-      "EmojiType",
-      "EmojiTypeCustomEmoji",
-      "EmojiTypeEmoji",
-      "PaidMessagesWaived",
-      "TonNft",
-      "TonNftAttribute",
-      "TonWalletCard",
-      "TonWalletCardSticker",
-      "TonWalletTransfer"
-    ],
-    "methods": ["getChatShareThemeBackdrops"],
-    "fields": [
-      "ChatFullInfo.share_theme",
-      "ChatFullInfo.ton_wallet_card",
-      "Message.community_chat_joined",
-      "Message.paid_messages_waived",
-      "Message.ton_wallet_transfer",
-      "UniqueGiftInfo.entities",
-      "UniqueGiftInfo.is_private",
-      "UniqueGiftInfo.text",
-      "WriteAccessAllowed.inviter"
-    ]
-  },
   "M5.1": {
     "about": "Receive widgets and their queries",
     "types": [

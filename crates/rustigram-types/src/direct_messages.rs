@@ -31,3 +31,11 @@ pub struct PaidMessagePriceChanged {
     /// in the supergroup chat.
     pub paid_message_star_count: i64,
 }
+
+/// Service message: the sender used a link of the other user, which lets them
+/// write to that user without paying Telegram Stars.
+///
+/// Currently holds no information.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PaidMessagesWaived {}

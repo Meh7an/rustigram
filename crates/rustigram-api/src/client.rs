@@ -557,6 +557,11 @@ impl BotClient {
     pub fn get_chat(&self, chat_id: impl Into<rustigram_types::user::ChatId>) -> GetChat {
         GetChat::new(self.clone(), chat_id)
     }
+    /// Calls `getChatShareThemeBackdrops` — returns the backdrops a share theme
+    /// can have as its background (Bot API 10.4).
+    pub fn get_chat_share_theme_backdrops(&self) -> GetChatShareThemeBackdrops {
+        GetChatShareThemeBackdrops::new(self.clone())
+    }
     /// Calls `getChatAdministrators` — returns a list of all chat administrators.
     pub fn get_chat_administrators(
         &self,

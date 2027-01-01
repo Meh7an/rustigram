@@ -161,6 +161,7 @@ async fn call_group_04(client: &BotClient) {
     let _ = client.get_chat_member(1_i64, 1_i64).await;
     let _ = client.get_chat_member_count(1_i64).await;
     let _ = client.get_chat_menu_button().await;
+    let _ = client.get_chat_share_theme_backdrops().await;
     let _ = client.get_custom_emoji_stickers(vec!["x"]).await;
     let _ = client.get_file("x").await;
     let _ = client.get_forum_topic_icon_stickers().await;

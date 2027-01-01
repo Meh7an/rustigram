@@ -21,6 +21,7 @@ use rustigram_types::background::{BackgroundFill, BackgroundType};
 use rustigram_types::message::{Message, MessageEntity, MessageEntityKind, MessageOrigin};
 use rustigram_types::payments::PaidMedia;
 use rustigram_types::rich_message::{RichBlock, RichText, RichTextNode};
+use rustigram_types::share_theme::{ChatShareTheme, EmojiType};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -137,6 +138,8 @@ fn an_unknown_object_is_sent_back_unchanged() {
         ("PaidMedia", resend::<PaidMedia>(&sent)),
         ("BackgroundType", resend::<BackgroundType>(&sent)),
         ("BackgroundFill", resend::<BackgroundFill>(&sent)),
+        ("ChatShareTheme", resend::<ChatShareTheme>(&sent)),
+        ("EmojiType", resend::<EmojiType>(&sent)),
     ] {
         assert_eq!(resent, sent.to_string(), "{name} changed the object");
     }
@@ -306,6 +309,16 @@ fn a_known_kind_that_cannot_be_decoded_is_not_unknown() {
         (
             error::<MessageOrigin>(json!({ "type": "hidden_user", "date": 1 })),
             "missing field `sender_user_name`",
+        ),
+        (
+            error::<ChatShareTheme>(json!({
+                "type": "emoji", "emojis": [], "background_backdrop_id": "high"
+            })),
+            wrong_type,
+        ),
+        (
+            error::<EmojiType>(json!({ "type": "custom_emoji" })),
+            "missing field `custom_emoji_id`",
         ),
     ] {
         assert!(why.contains(expected), "expected `{expected}` in: {why}");

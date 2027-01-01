@@ -8,6 +8,8 @@ use crate::file::Audio;
 use crate::gifts::UniqueGiftColors;
 use crate::message::{Message, ReactionType};
 use crate::payments::AcceptedGiftTypes;
+use crate::share_theme::ChatShareTheme;
+use crate::ton::TonWalletCard;
 use crate::user::User;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +194,13 @@ pub struct ChatFullInfo {
     /// The audio shown first on the user's profile.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_profile_audio: Option<Audio>,
+    /// TON wallet card of a private chat's user, shown on their profile page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ton_wallet_card: Option<TonWalletCard>,
+    /// Theme of the screen for sharing a link to the user or the chat; absent if
+    /// the default theme is used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub share_theme: Option<ChatShareTheme>,
     /// Colour scheme used for the chat's name, replies, and link previews,
     /// taken from a unique gift.
     #[serde(skip_serializing_if = "Option::is_none")]

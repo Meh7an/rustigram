@@ -94,7 +94,7 @@ pub struct UniqueGiftSymbol {
 }
 
 /// Colors of the backdrop of a unique gift.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UniqueGiftBackdropColors {
     /// Center color of the backdrop in RGB format.
     pub center_color: u32,
@@ -222,8 +222,18 @@ pub struct UniqueGiftInfo {
     pub gift: UniqueGift,
     /// Origin of the gift.
     ///
-    /// One of `"upgrade"`, `"transfer"`, or `"resale"`.
+    /// Currently one of `"upgrade"`, `"transfer"`, `"resale"`, `"gifted_upgrade"`,
+    /// or `"offer"`.
     pub origin: String,
+    /// Text of the message that was added to the gift.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Special entities that appear in the text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entities: Option<Vec<crate::message::MessageEntity>>,
+    /// `true` if the sender and the text are visible only to the receiver.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_private: Option<bool>,
     /// Currency of the last resale, if the gift was bought from another user.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_resale_currency: Option<String>,

@@ -9,7 +9,7 @@ pub struct Story {
     pub id: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 /// The position of a rectangular area on a story media or a TON wallet card.
 pub struct AreaPosition {
     /// Abscissa of the area's center, as a percentage of the media or card width.

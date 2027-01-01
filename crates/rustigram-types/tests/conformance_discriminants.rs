@@ -31,6 +31,7 @@ use rustigram_types::passport::PassportElementError;
 use rustigram_types::payments::{OwnedGift, PaidMedia, RevenueWithdrawalState, TransactionPartner};
 use rustigram_types::poll::{InputPollMedia, InputPollOptionMedia};
 use rustigram_types::rich_message::{InputRichBlock, RichBlock};
+use rustigram_types::share_theme::{ChatShareTheme, EmojiType};
 use rustigram_types::story::InputStoryContent;
 use rustigram_types::user::BotCommandScope;
 
@@ -72,6 +73,8 @@ const TAGGED: &[(&str, &str, TryTag)] = &[
         probe::<rustigram_types::update::ChatBoostSource>,
     ),
     ("ChatMember", "status", probe::<ChatMember>),
+    ("ChatShareTheme", "type", probe::<ChatShareTheme>),
+    ("EmojiType", "type", probe::<EmojiType>),
     ("InlineQueryResult", "type", probe::<InlineQueryResult>),
     ("InputMedia", "type", probe::<InputMedia>),
     ("InputPaidMedia", "type", probe::<InputPaidMedia>),

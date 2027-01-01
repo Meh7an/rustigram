@@ -3,6 +3,7 @@ use crate::error::Result;
 use rustigram_types::chat::ChatFullInfo;
 use rustigram_types::chat_member::ChatMember;
 use rustigram_types::file::File;
+use rustigram_types::share_theme::ChatShareThemeBackdrops;
 use rustigram_types::user::{BotFullInfo, ChatId, UserProfilePhotos};
 use serde::Serialize;
 use std::future::{Future, IntoFuture};
@@ -61,6 +62,30 @@ impl GetChat {
                 chat_id: chat_id.into(),
             },
         }
+    }
+}
+
+/// Builder for the [`getChatShareThemeBackdrops`](https://core.telegram.org/bots/api#getchatsharethemebackdrops) method.
+///
+/// Returns the backdrops that can be the background of a share theme. Requires
+/// no parameters.
+pub struct GetChatShareThemeBackdrops {
+    client: BotClient,
+}
+impl GetChatShareThemeBackdrops {
+    pub(crate) fn new(client: BotClient) -> Self {
+        Self { client }
+    }
+}
+impl IntoFuture for GetChatShareThemeBackdrops {
+    type Output = Result<ChatShareThemeBackdrops>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_json("getChatShareThemeBackdrops", &serde_json::json!({}))
+                .await
+        })
     }
 }
 

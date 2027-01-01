@@ -32,7 +32,9 @@
 //! | [`inline`] | [`inline::InlineQuery`], all `InlineQueryResult` variants |
 //! | [`story`] | Story types and area definitions |
 //! | [`forum`] | [`forum::ForumTopic`] and the six forum service messages |
+//! | [`share_theme`] | [`share_theme::ChatShareTheme`], its backdrops, and [`share_theme::EmojiType`] |
 //! | [`shared`] | [`shared::UsersShared`], [`shared::ChatShared`], [`shared::SharedUser`] |
+//! | [`ton`] | [`ton::TonWalletCard`], [`ton::TonNft`], [`ton::TonWalletTransfer`] |
 //! | [`video_chat`] | The four video chat service messages |
 //! | [`passport`] | Telegram Passport types and error variants |
 //! | [`games`] | [`games::GameHighScore`] |
@@ -86,6 +88,8 @@ pub mod poll;
 pub mod reaction;
 /// Rich message types (Bot API 10.1).
 pub mod rich_message;
+/// Themes of the screen for sharing a link to a user or a chat.
+pub mod share_theme;
 /// Users and chats shared with the bot via keyboard request buttons.
 pub mod shared;
 /// Sticker types.
@@ -94,6 +98,8 @@ pub mod sticker;
 pub mod story;
 /// Suggested post types and service messages.
 pub mod suggested_post;
+/// TON wallet and NFT types.
+pub mod ton;
 /// Objects of a kind this version of the crate does not know.
 pub mod unknown;
 /// Update and event types.
@@ -126,9 +132,9 @@ pub use checklist::{
     Checklist, ChecklistTask, ChecklistTasksAdded, ChecklistTasksDone, InputChecklist,
     InputChecklistTask,
 };
-pub use community::{Community, CommunityChatAdded, CommunityChatRemoved};
+pub use community::{Community, CommunityChatAdded, CommunityChatJoined, CommunityChatRemoved};
 pub use direct_messages::{
-    DirectMessagePriceChanged, DirectMessagesTopic, PaidMessagePriceChanged,
+    DirectMessagePriceChanged, DirectMessagesTopic, PaidMessagePriceChanged, PaidMessagesWaived,
 };
 pub use file::{
     Animation, Audio, Document, File, InputFile, InputMedia, InputMediaAnimation, InputMediaAudio,
@@ -216,6 +222,10 @@ pub use rich_message::{
     RichTextSubscript, RichTextSuperscript, RichTextTextMention, RichTextTonAddress,
     RichTextUnderline, RichTextUrl,
 };
+pub use share_theme::{
+    ChatShareTheme, ChatShareThemeBackdrop, ChatShareThemeBackdrops, ChatShareThemeEmoji,
+    ChatShareThemeUniqueGift, EmojiType, EmojiTypeCustomEmoji, EmojiTypeEmoji,
+};
 pub use shared::{ChatShared, SharedUser, UsersShared};
 pub use sticker::{
     InputSticker, MaskPoint, MaskPosition, Sticker, StickerFormat, StickerSet, StickerType,
@@ -230,6 +240,7 @@ pub use suggested_post::{
     SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo,
     SuggestedPostPaid, SuggestedPostParameters, SuggestedPostPrice, SuggestedPostRefunded,
 };
+pub use ton::{TonNft, TonNftAttribute, TonWalletCard, TonWalletCardSticker, TonWalletTransfer};
 pub use unknown::UnknownKind;
 pub use update::{
     BusinessBotRights, BusinessConnection, BusinessMessagesDeleted, CallbackQuery, ChatBoost,
