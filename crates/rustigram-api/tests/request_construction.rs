@@ -98,6 +98,7 @@ async fn call_group_01(client: &BotClient) {
     let _ = client.decline_chat_join_request(1_i64, 1_i64).await;
     let _ = client.decline_suggested_post(1_i64, 1_i64).await;
     let _ = client.delete_all_message_reactions(1_i64).await;
+    let _ = client.delete_business_account_gift("x", "x").await;
     let _ = client.delete_business_messages("x", vec![1_i64]).await;
     let _ = client.delete_chat_photo(1_i64).await;
     let _ = client.delete_chat_sticker_set(1_i64).await;
@@ -179,6 +180,7 @@ async fn call_group_05(client: &BotClient) {
     let _ = client.get_my_star_balance().await;
     let _ = client.get_star_transactions().await;
     let _ = client.get_sticker_set("x").await;
+    let _ = client.get_unique_gift("x").await;
     let _ = client.get_updates().await;
     let _ = client.get_user_chat_boosts(1_i64, 1_i64).await;
     let _ = client.get_user_gifts(1_i64).await;
@@ -277,6 +279,7 @@ async fn call_group_10(client: &BotClient) {
     let _ = client.set_my_description().await;
     let _ = client.set_my_name().await;
     let _ = client.set_my_profile_photo(fixtures::profile_photo()).await;
+    let _ = client.set_my_settings().await;
     let _ = client.set_my_short_description().await;
     let _ = client.set_passport_data_errors(1_i64, vec![fixtures::passport_error()]).await;
     let _ = client.set_sticker_emoji_list("x", vec!["x"]).await;

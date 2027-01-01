@@ -80,10 +80,15 @@ pub enum UpdateKind {
     GuestMessage(Message),
     /// User payment subscription toward the bot has changed.
     Subscription(BotSubscriptionUpdated),
+    /// A user asked the bot to stop the generation of a message.
+    StoppedMessageGeneration(MessageGenerationStopped),
 }
 
 impl Update {
-    /// Returns the `chat_id` if the update contains a message or callback query.
+    /// Returns the `chat_id` if the update contains a message or callback query,
+    /// or if a user stopped a draft.
+    ///
+    /// A callback query without a [`message`](CallbackQuery::message) has no chat.
     #[must_use]
     pub fn chat_id(&self) -> Option<i64> {
         match &self.kind {
@@ -95,11 +100,16 @@ impl Update {
             | UpdateKind::EditedBusinessMessage(m)
             | UpdateKind::GuestMessage(m) => Some(m.chat.id),
             UpdateKind::CallbackQuery(q) => q.message.as_ref().map(|m| m.chat.id),
+            UpdateKind::StoppedMessageGeneration(s) => Some(s.chat.id),
             _ => None,
         }
     }
 
     /// Returns the `from` user if available.
+    ///
+    /// `None` when a user stopped a draft, because Telegram names only the chat.
+    /// Drafts are sent to private chats, so [`chat_id`](Self::chat_id) is also
+    /// the user's identifier there.
     #[must_use]
     pub fn from(&self) -> Option<&User> {
         match &self.kind {
@@ -129,9 +139,13 @@ pub struct CallbackQuery {
     /// User who sent the query.
     pub from: User,
     /// Message sent by the bot with the button that originated the query.
+    ///
+    /// Absent for a message sent in inline mode. It can also be absent for the
+    /// bot's own messages, if `callback_query_mode` was changed with
+    /// [`setMySettings`](https://core.telegram.org/bots/api#setmysettings).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<Message>,
-    /// Identifier of the message sent via the bot in inline mode.
+    /// Identifier of the message with the button, when `message` is absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inline_message_id: Option<String>,
     /// Global identifier, uniquely corresponding to the chat where the query originated.
@@ -142,6 +156,25 @@ pub struct CallbackQuery {
     /// Short name of a Game to be returned.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub game_short_name: Option<String>,
+}
+
+/// A user pressed the button that stops a message draft.
+///
+/// Sent only for drafts with `can_stop`. Stop generating, then send what there
+/// is as a normal message, because the draft itself disappears.
+///
+/// `#[non_exhaustive]`: build one with [`Default::default`] and assign the
+/// fields you need, so that Bot API field additions stay non-breaking.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageGenerationStopped {
+    /// The private chat in which the message is generated.
+    pub chat: crate::chat::Chat,
+    /// Identifier of the message thread in which the message is generated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message_thread_id: Option<i64>,
+    /// Identifier of the draft that was stopped, as passed when sending it.
+    pub draft_id: i64,
 }
 
 /// A chat member's status change.

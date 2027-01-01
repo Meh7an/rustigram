@@ -1351,6 +1351,10 @@ struct SendMessageDraftParams {
     parse_mode: Option<ParseMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     entities: Option<Vec<rustigram_types::message::MessageEntity>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_stop: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keep_on_stop: Option<bool>,
 }
 
 /// Builder for the [`sendMessageDraft`](https://core.telegram.org/bots/api#sendmessagedraft) method.
@@ -1376,6 +1380,8 @@ impl SendMessageDraft {
                 message_thread_id: None,
                 parse_mode: None,
                 entities: None,
+                can_stop: None,
+                keep_on_stop: None,
             },
         }
     }
@@ -1397,6 +1403,23 @@ impl SendMessageDraft {
     /// Forum topic thread ID.
     pub fn message_thread_id(mut self, v: i64) -> Self {
         self.params.message_thread_id = Some(v);
+        self
+    }
+    /// Shows the user a button that stops further drafts.
+    ///
+    /// Pressing it sends the bot a
+    /// [`MessageGenerationStopped`](rustigram_types::update::MessageGenerationStopped)
+    /// update.
+    pub fn can_stop(mut self, v: bool) -> Self {
+        self.params.can_stop = Some(v);
+        self
+    }
+    /// Keeps the draft in the chat when the user presses the stop button.
+    ///
+    /// It still disappears after a short time, or once the bot sends a message.
+    /// To keep the partial text, send it as a new message.
+    pub fn keep_on_stop(mut self, v: bool) -> Self {
+        self.params.keep_on_stop = Some(v);
         self
     }
 }
@@ -3189,6 +3212,10 @@ struct SendRichMessageDraftParams {
     rich_message: rustigram_types::rich_message::InputRichMessage,
     #[serde(skip_serializing_if = "Option::is_none")]
     message_thread_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_stop: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keep_on_stop: Option<bool>,
 }
 
 /// Builder for the [`sendRichMessageDraft`](https://core.telegram.org/bots/api#sendrichmessagedraft) method.
@@ -3214,6 +3241,8 @@ impl SendRichMessageDraft {
                 draft_id,
                 rich_message,
                 message_thread_id: None,
+                can_stop: None,
+                keep_on_stop: None,
             },
         }
     }
@@ -3221,6 +3250,22 @@ impl SendRichMessageDraft {
     /// Sends the draft to the specified topic thread.
     pub fn message_thread_id(mut self, id: i64) -> Self {
         self.params.message_thread_id = Some(id);
+        self
+    }
+
+    /// Shows the user a button that stops further drafts.
+    ///
+    /// Works as [`SendMessageDraft::can_stop`].
+    pub fn can_stop(mut self, v: bool) -> Self {
+        self.params.can_stop = Some(v);
+        self
+    }
+
+    /// Keeps the draft in the chat when the user presses the stop button.
+    ///
+    /// Works as [`SendMessageDraft::keep_on_stop`].
+    pub fn keep_on_stop(mut self, v: bool) -> Self {
+        self.params.keep_on_stop = Some(v);
         self
     }
 }

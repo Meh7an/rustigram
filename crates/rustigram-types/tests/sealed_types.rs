@@ -96,7 +96,8 @@ fn built_in_full() -> Vec<(&'static str, Vec<Value>)> {
                     .can_pin_messages(true)
                     .can_manage_topics(true)
                     .can_manage_direct_messages(true)
-                    .can_manage_tags(true),
+                    .can_manage_tags(true)
+                    .can_send_welcome_messages(true),
             )],
         ),
         (

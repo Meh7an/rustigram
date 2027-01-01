@@ -6,6 +6,7 @@
 
 #![allow(dead_code)] // each test binary uses a different subset
 
+use rustigram_api::methods::sending::SendMessage;
 use rustigram_api::{BotClient, ClientConfig};
 use rustigram_bot::context::Context;
 use rustigram_bot::error::BotError;
@@ -14,8 +15,10 @@ use rustigram_types::chat::{Chat, ChatType};
 use rustigram_types::message::Message;
 use rustigram_types::update::{Update, UpdateKind};
 use rustigram_types::user::User;
+use serde_json::{json, Value};
 use std::time::Duration;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -103,6 +106,35 @@ pub fn text_update(text: &str) -> Update {
         update_id: 1,
         kind: UpdateKind::Message(message(text)),
     }
+}
+
+// ─── Replies ─────────────────────────────────────────────────────────────────
+
+/// Sends the message a handler would build for `update`, and returns the method
+/// path and body Telegram would receive.
+pub async fn sent_for(
+    update: Update,
+    build: impl FnOnce(&Context) -> SendMessage,
+) -> (String, Value) {
+    let server = MockServer::start().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "ok": true, "result": {} })))
+        .mount(&server)
+        .await;
+
+    let ctx = Context::new(update, client_for(&server.uri()));
+    let _ = build(&ctx).await;
+
+    let requests = server
+        .received_requests()
+        .await
+        .expect("the mock records requests");
+    assert_eq!(requests.len(), 1, "one reply is one request");
+    let method = requests[0].url.path().rsplit('/').next();
+    (
+        method.unwrap_or_default().to_owned(),
+        serde_json::from_slice(&requests[0].body).expect("the body is JSON"),
+    )
 }
 
 // ─── Reporting ───────────────────────────────────────────────────────────────

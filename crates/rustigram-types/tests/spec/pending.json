@@ -1,29 +1,4 @@
 {
-  "M3.3": {
-    "about": "Bot settings, drafts and the remaining methods",
-    "types": ["MessageGenerationStopped"],
-    "methods": [
-      "deleteBusinessAccountGift",
-      "getUniqueGift",
-      "setMySettings"
-    ],
-    "fields": [
-      "ChatAdministratorRights.can_send_welcome_messages",
-      "ChatMemberAdministrator.can_send_welcome_messages",
-      "Update.stopped_message_generation"
-    ],
-    "parameters": [
-      "promoteChatMember.can_send_welcome_messages",
-      "sendMessageDraft.can_stop",
-      "sendMessageDraft.keep_on_stop",
-      "sendRichMessageDraft.can_stop",
-      "sendRichMessageDraft.keep_on_stop",
-      "verifyChat.custom_description_entities",
-      "verifyChat.custom_description_parse_mode",
-      "verifyUser.custom_description_entities",
-      "verifyUser.custom_description_parse_mode"
-    ]
-  },
   "M4.1": {
     "about": "Rich messages",
     "types": [

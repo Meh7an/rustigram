@@ -1,6 +1,6 @@
 use crate::client::BotClient;
 use crate::error::Result;
-use rustigram_types::gifts::Gifts;
+use rustigram_types::gifts::{Gifts, UniqueGift};
 use rustigram_types::message::MessageEntity;
 use rustigram_types::payments::OwnedGifts;
 use rustigram_types::user::ChatId;
@@ -51,6 +51,33 @@ impl IntoFuture for GetAvailableGifts {
         })
     }
 }
+
+// ─── getUniqueGift ────────────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+struct GetUniqueGiftParams {
+    name: String,
+}
+
+/// Builder for the [`getUniqueGift`](https://core.telegram.org/bots/api#getuniquegift) method.
+///
+/// Returns a unique gift by its name, which is the last part of its
+/// `https://t.me/nft/...` link.
+pub struct GetUniqueGift {
+    client: BotClient,
+    params: GetUniqueGiftParams,
+}
+
+impl GetUniqueGift {
+    pub(crate) fn new(client: BotClient, name: impl Into<String>) -> Self {
+        Self {
+            client,
+            params: GetUniqueGiftParams { name: name.into() },
+        }
+    }
+}
+
+impl_into_future!(GetUniqueGift, UniqueGift, "getUniqueGift");
 
 // ─── sendGift ─────────────────────────────────────────────────────────────────
 
@@ -535,6 +562,42 @@ impl ConvertGiftToStars {
 }
 
 impl_into_future!(ConvertGiftToStars, bool, "convertGiftToStars");
+
+// ─── deleteBusinessAccountGift ────────────────────────────────────────────────
+
+#[derive(Serialize)]
+struct DeleteBusinessAccountGiftParams {
+    business_connection_id: String,
+    owned_gift_id: String,
+}
+
+/// Builder for the [`deleteBusinessAccountGift`](https://core.telegram.org/bots/api#deletebusinessaccountgift) method.
+///
+/// Deletes a regular gift owned by a business account, without receiving
+/// Telegram Stars for it. Only for gifts that are not limited and were not
+/// refunded. Requires the `can_convert_gifts_to_stars` business bot right.
+pub struct DeleteBusinessAccountGift {
+    client: BotClient,
+    params: DeleteBusinessAccountGiftParams,
+}
+
+impl DeleteBusinessAccountGift {
+    pub(crate) fn new(
+        client: BotClient,
+        business_connection_id: impl Into<String>,
+        owned_gift_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            client,
+            params: DeleteBusinessAccountGiftParams {
+                business_connection_id: business_connection_id.into(),
+                owned_gift_id: owned_gift_id.into(),
+            },
+        }
+    }
+}
+
+impl_into_future!(DeleteBusinessAccountGift, bool, "deleteBusinessAccountGift");
 
 // ─── upgradeGift ──────────────────────────────────────────────────────────────
 

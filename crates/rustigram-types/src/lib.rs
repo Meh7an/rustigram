@@ -232,8 +232,8 @@ pub use update::{
     BusinessBotRights, BusinessConnection, BusinessMessagesDeleted, CallbackQuery, ChatBoost,
     ChatBoostAdded, ChatBoostRemoved, ChatBoostSource, ChatBoostSourceGiftCode,
     ChatBoostSourceGiveaway, ChatBoostSourcePremium, ChatBoostUpdated, ChatMemberUpdated,
-    ManagedBotUpdated, MessageReactionCountUpdated, MessageReactionUpdated, PaidMediaPurchased,
-    ReactionCount, Update, UpdateKind, UserChatBoosts,
+    ManagedBotUpdated, MessageGenerationStopped, MessageReactionCountUpdated,
+    MessageReactionUpdated, PaidMediaPurchased, ReactionCount, Update, UpdateKind, UserChatBoosts,
 };
 pub use user::{
     BotAccessSettings, BotCommand, BotCommandScope, BotDescription, BotFullInfo, BotName,

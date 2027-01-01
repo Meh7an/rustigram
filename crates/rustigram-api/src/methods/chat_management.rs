@@ -214,6 +214,9 @@ pub struct PromoteChatMemberParams {
     /// Allows the admin to manage tags.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub can_manage_tags: Option<bool>,
+    /// Allows the admin to manage chat welcome messages, or to directly send them in the case of bots.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub can_send_welcome_messages: Option<bool>,
 }
 
 /// Builder for the [`promoteChatMember`](https://core.telegram.org/bots/api#promotechatmember) method.
@@ -246,6 +249,7 @@ impl PromoteChatMember {
                 can_delete_stories: None,
                 can_manage_direct_messages: None,
                 can_manage_tags: None,
+                can_send_welcome_messages: None,
             },
         }
     }
@@ -307,6 +311,11 @@ impl PromoteChatMember {
     /// Allows the admin to manage tags.
     pub fn can_manage_tags(mut self, v: bool) -> Self {
         self.params.can_manage_tags = Some(v);
+        self
+    }
+    /// Allows the admin to manage chat welcome messages, or to directly send them in the case of bots.
+    pub fn can_send_welcome_messages(mut self, v: bool) -> Self {
+        self.params.can_send_welcome_messages = Some(v);
         self
     }
     /// Hides the administrator in the chat member list.

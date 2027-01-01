@@ -375,6 +375,9 @@ pub struct ChatAdministratorRights {
     /// `true` if the administrator can edit the tags of regular members; groups and supergroups only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub can_manage_tags: Option<bool>,
+    /// `true` if the administrator can manage chat welcome messages, or directly send them in the case of bots.
+    #[serde(default)]
+    pub can_send_welcome_messages: bool,
 }
 
 impl ChatAdministratorRights {
@@ -500,6 +503,13 @@ impl ChatAdministratorRights {
     #[must_use]
     pub fn can_manage_tags(mut self, v: bool) -> Self {
         self.can_manage_tags = Some(v);
+        self
+    }
+
+    /// Allows managing chat welcome messages, or directly sending them in the case of bots.
+    #[must_use]
+    pub fn can_send_welcome_messages(mut self, v: bool) -> Self {
+        self.can_send_welcome_messages = v;
         self
     }
 }

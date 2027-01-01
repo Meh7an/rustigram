@@ -355,6 +355,179 @@ impl_into_future!(
     "getMyShortDescription"
 );
 
+// ─── setMySettings ────────────────────────────────────────────────────────────
+
+/// How the bot receives [`CallbackQuery`](rustigram_types::update::CallbackQuery)
+/// updates for buttons on its own messages.
+///
+/// Without a `message` in the query, `ctx.chat_id()` and `ctx.reply(..)` in
+/// `rustigram-bot` return `None`. `ctx.reply_ephemeral(..)` still works, because
+/// it needs no chat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum CallbackQueryMode {
+    /// The query always has a `message`, even one the bot cannot access.
+    Default,
+    /// The query has an `inline_message_id` instead of a `message` the bot cannot
+    /// access. A message that has just been deleted can still arrive as a
+    /// `message`.
+    Auto,
+    /// The query always has an `inline_message_id` and never a `message`.
+    Inline,
+}
+
+#[derive(Serialize, Default)]
+struct SetMySettingsParams {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    supports_inline_queries: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inline_query_placeholder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    needs_inline_query_location: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inline_feedback_share_denominator: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_join_groups: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_read_all_group_messages: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_connect_to_business: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_manage_bots: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    supports_guest_queries: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    supports_join_request_queries: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_topics_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    allows_users_to_create_topics: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_topic_sidebar: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    can_communicate_with_bots: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    callback_query_mode: Option<CallbackQueryMode>,
+}
+
+/// Builder for the [`setMySettings`](https://core.telegram.org/bots/api#setmysettings) method.
+///
+/// Changes only the settings that are set here. The rest stay as they are.
+///
+/// `getMe` returns the current value of most of them, but not of
+/// `inline_feedback_share_denominator`, `can_communicate_with_bots` and
+/// `callback_query_mode`.
+///
+/// ```rust,no_run
+/// # async fn configure(client: rustigram_api::BotClient) -> rustigram_api::Result<()> {
+/// client
+///     .set_my_settings()
+///     .supports_inline_queries(true)
+///     .inline_query_placeholder("Search for a song")
+///     .await?;
+/// # Ok(())
+/// # }
+/// ```
+pub struct SetMySettings {
+    client: BotClient,
+    params: SetMySettingsParams,
+}
+
+impl SetMySettings {
+    pub(crate) fn new(client: BotClient) -> Self {
+        Self {
+            client,
+            params: Default::default(),
+        }
+    }
+    /// Turns inline mode on or off.
+    pub fn supports_inline_queries(mut self, v: bool) -> Self {
+        self.params.supports_inline_queries = Some(v);
+        self
+    }
+    /// Sets the placeholder shown in the input field after the bot's username.
+    /// An empty string restores the default one.
+    pub fn inline_query_placeholder(mut self, p: impl Into<String>) -> Self {
+        self.params.inline_query_placeholder = Some(p.into());
+        self
+    }
+    /// Sets whether every inline query asks for the user's location.
+    pub fn needs_inline_query_location(mut self, v: bool) -> Self {
+        self.params.needs_inline_query_location = Some(v);
+        self
+    }
+    /// Sets how many chosen inline results the bot receives: 1 out of `v`.
+    ///
+    /// Must be `1`, `10`, `100` or `1000`, or `0` to receive none.
+    pub fn inline_feedback_share_denominator(mut self, v: u32) -> Self {
+        self.params.inline_feedback_share_denominator = Some(v);
+        self
+    }
+    /// Sets whether the bot can be added to groups.
+    pub fn can_join_groups(mut self, v: bool) -> Self {
+        self.params.can_join_groups = Some(v);
+        self
+    }
+    /// Pass `true` to turn privacy mode off, or `false` to turn it on.
+    pub fn can_read_all_group_messages(mut self, v: bool) -> Self {
+        self.params.can_read_all_group_messages = Some(v);
+        self
+    }
+    /// Sets whether users can connect the bot to their account to manage it.
+    pub fn can_connect_to_business(mut self, v: bool) -> Self {
+        self.params.can_connect_to_business = Some(v);
+        self
+    }
+    /// Sets whether other bots can be created for this bot to control.
+    pub fn can_manage_bots(mut self, v: bool) -> Self {
+        self.params.can_manage_bots = Some(v);
+        self
+    }
+    /// Sets whether the bot gets guest queries from chats it is not a member of.
+    pub fn supports_guest_queries(mut self, v: bool) -> Self {
+        self.params.supports_guest_queries = Some(v);
+        self
+    }
+    /// Sets whether the bot can be assigned to process join request queries.
+    pub fn supports_join_request_queries(mut self, v: bool) -> Self {
+        self.params.supports_join_request_queries = Some(v);
+        self
+    }
+    /// Turns forum topics in private chats with the bot on or off.
+    pub fn has_topics_enabled(mut self, v: bool) -> Self {
+        self.params.has_topics_enabled = Some(v);
+        self
+    }
+    /// Sets whether users can create and delete topics in private chats with the bot.
+    pub fn allows_users_to_create_topics(mut self, v: bool) -> Self {
+        self.params.allows_users_to_create_topics = Some(v);
+        self
+    }
+    /// Sets whether topics in private chats with the bot are shown in a sidebar.
+    pub fn has_topic_sidebar(mut self, v: bool) -> Self {
+        self.params.has_topic_sidebar = Some(v);
+        self
+    }
+    /// Sets whether the bot can communicate with other bots in groups, private
+    /// chats and through business accounts.
+    pub fn can_communicate_with_bots(mut self, v: bool) -> Self {
+        self.params.can_communicate_with_bots = Some(v);
+        self
+    }
+    /// Sets how the bot receives callback queries from buttons on its own messages.
+    ///
+    /// With [`Auto`](CallbackQueryMode::Auto) and [`Inline`](CallbackQueryMode::Inline),
+    /// a query can arrive without a `message`, and so without a chat. Handlers
+    /// that read one have to expect that. See [`CallbackQueryMode`].
+    pub fn callback_query_mode(mut self, mode: CallbackQueryMode) -> Self {
+        self.params.callback_query_mode = Some(mode);
+        self
+    }
+}
+
+impl_into_future!(SetMySettings, bool, "setMySettings");
+
 // ─── setMyDefaultAdministratorRights ─────────────────────────────────────────
 
 #[derive(Serialize, Default)]

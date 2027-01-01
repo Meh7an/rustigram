@@ -244,7 +244,12 @@ async fn every_update_kind_reaches_a_handler() {
             .on(filters::any(), reporting(&tx, "handled"))
             .build();
 
-        dispatcher.dispatch(Update { update_id: 1, kind }).await;
+        dispatcher
+            .dispatch(Update {
+                update_id: 1,
+                kind: *kind,
+            })
+            .await;
 
         let arrived = tokio::time::timeout(Duration::from_millis(500), rx.recv())
             .await
@@ -300,17 +305,25 @@ fn the_update_kind_table_is_complete() {
 /// only be produced by deserialising. The JSON form has the further advantage
 /// that a Bot API field addition does not turn every fixture into a compile
 /// error, which is why the sibling test file moved away from struct literals.
-fn every_update_kind() -> Vec<(&'static str, UpdateKind)> {
+fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
     use serde_json::json;
+
+    // Each kind is built in a call of its own, which frees its stack again. In a
+    // debug build, all of them in one frame overflow the 2 MB of a test thread.
+    fn boxed(build: impl FnOnce() -> UpdateKind) -> Box<UpdateKind> {
+        Box::new(build())
+    }
 
     macro_rules! kind {
         ($variant:ident, $value:expr) => {
             (
                 stringify!($variant),
-                UpdateKind::$variant(
-                    serde_json::from_value($value)
-                        .unwrap_or_else(|e| panic!("{} fixture: {e}", stringify!($variant))),
-                ),
+                boxed(|| {
+                    UpdateKind::$variant(
+                        serde_json::from_value($value)
+                            .unwrap_or_else(|e| panic!("{} fixture: {e}", stringify!($variant))),
+                    )
+                }),
             )
         };
     }
@@ -451,6 +464,10 @@ fn every_update_kind() -> Vec<(&'static str, UpdateKind)> {
             json!({
                 "user": from, "invoice_payload": "p", "state": "active"
             })
+        ),
+        kind!(
+            StoppedMessageGeneration,
+            json!({ "chat": chat_json, "draft_id": 7 })
         ),
     ]
 }

@@ -1,5 +1,6 @@
 use crate::client::BotClient;
 use crate::error::Result;
+use rustigram_types::message::{MessageEntity, ParseMode};
 use rustigram_types::user::ChatId;
 use serde::Serialize;
 use std::future::{Future, IntoFuture};
@@ -12,6 +13,10 @@ struct VerifyUserParams {
     user_id: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     custom_description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_description_parse_mode: Option<ParseMode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_description_entities: Option<Vec<MessageEntity>>,
 }
 
 /// Builder for the [`verifyUser`](https://core.telegram.org/bots/api#verifyuser) method.
@@ -27,12 +32,25 @@ impl VerifyUser {
             params: VerifyUserParams {
                 user_id,
                 custom_description: None,
+                custom_description_parse_mode: None,
+                custom_description_entities: None,
             },
         }
     }
     /// Sets a custom description shown alongside the verification badge (up to 70 characters).
     pub fn custom_description(mut self, d: impl Into<String>) -> Self {
         self.params.custom_description = Some(d.into());
+        self
+    }
+    /// Parse mode for the custom description. Only links with a text are supported.
+    pub fn custom_description_parse_mode(mut self, m: ParseMode) -> Self {
+        self.params.custom_description_parse_mode = Some(m);
+        self
+    }
+    /// Special entities in the custom description, in place of
+    /// `custom_description_parse_mode`. Only `text_link` entities are supported.
+    pub fn custom_description_entities(mut self, e: Vec<MessageEntity>) -> Self {
+        self.params.custom_description_entities = Some(e);
         self
     }
 }
@@ -52,6 +70,10 @@ struct VerifyChatParams {
     chat_id: ChatId,
     #[serde(skip_serializing_if = "Option::is_none")]
     custom_description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_description_parse_mode: Option<ParseMode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_description_entities: Option<Vec<MessageEntity>>,
 }
 
 /// Builder for the [`verifyChat`](https://core.telegram.org/bots/api#verifychat) method.
@@ -67,12 +89,25 @@ impl VerifyChat {
             params: VerifyChatParams {
                 chat_id: chat_id.into(),
                 custom_description: None,
+                custom_description_parse_mode: None,
+                custom_description_entities: None,
             },
         }
     }
     /// Sets a custom description shown alongside the verification badge. (up to 70 characters)
     pub fn custom_description(mut self, d: impl Into<String>) -> Self {
         self.params.custom_description = Some(d.into());
+        self
+    }
+    /// Parse mode for the custom description. Only links with a text are supported.
+    pub fn custom_description_parse_mode(mut self, m: ParseMode) -> Self {
+        self.params.custom_description_parse_mode = Some(m);
+        self
+    }
+    /// Special entities in the custom description, in place of
+    /// `custom_description_parse_mode`. Only `text_link` entities are supported.
+    pub fn custom_description_entities(mut self, e: Vec<MessageEntity>) -> Self {
+        self.params.custom_description_entities = Some(e);
         self
     }
 }

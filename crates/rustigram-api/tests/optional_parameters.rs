@@ -22,6 +22,7 @@
 mod mock;
 
 use mock::fixtures;
+use rustigram_api::methods::bot_settings::CallbackQueryMode;
 use rustigram_api::methods::chat_management::JoinRequestResult;
 use rustigram_api::methods::sending::ChatAction;
 use rustigram_api::BotClient;
@@ -111,6 +112,7 @@ async fn set_group_02(client: &BotClient) {
 async fn set_group_03(client: &BotClient) {
     let _ = client.decline_suggested_post(1_i64, 1_i64).comment("x").await;
     let _ = client.delete_all_message_reactions(1_i64).user_id(1_i64).actor_chat_id(1_i64).await;
+    let _ = client.delete_business_account_gift("x", "x").await;
     let _ = client.delete_business_messages("x", vec![1_i64]).await;
     let _ = client.delete_chat_photo(1_i64).await;
     let _ = client.delete_chat_sticker_set(1_i64).await;
@@ -208,6 +210,7 @@ async fn set_group_10(client: &BotClient) {
 async fn set_group_11(client: &BotClient) {
     let _ = client.get_star_transactions().offset(1_u32).limit(1_u32).await;
     let _ = client.get_sticker_set("x").await;
+    let _ = client.get_unique_gift("x").await;
     let _ = client.get_updates().offset(1_i64).limit(1_u8).timeout(1_u32).allowed_updates(vec!["x"]).await;
     let _ = client.get_user_chat_boosts(1_i64, 1_i64).await;
     let _ = client.get_user_gifts(1_i64).exclude_unlimited(true).exclude_limited_upgradable(true).exclude_limited_non_upgradable(true).exclude_unique(true).exclude_from_blockchain(true).sort_by_price(true).offset("x").limit(1_u32).await;
@@ -225,7 +228,7 @@ async fn set_group_12(client: &BotClient) {
     let _ = client.log_out().await;
     let _ = client.pin_chat_message(1_i64, 1_i64).disable_notification(true).business_connection_id("x").await;
     let _ = client.post_story("x", fixtures::story_content(), 1_u32).caption("x").parse_mode(ParseMode::HTML).caption_entities(Vec::new()).areas(Vec::new()).post_to_chat_page(true).protect_content(true).await;
-    let _ = client.promote_chat_member(1_i64, 1_i64).can_manage_chat(true).can_delete_messages(true).can_manage_video_chats(true).can_restrict_members(true).can_promote_members(true).can_change_info(true).can_invite_users(true).can_pin_messages(true).can_manage_topics(true).can_post_stories(true).can_manage_direct_messages(true).can_manage_tags(true).is_anonymous(true).can_post_messages(true).can_edit_messages(true).can_edit_stories(true).can_delete_stories(true).await;
+    let _ = client.promote_chat_member(1_i64, 1_i64).can_manage_chat(true).can_delete_messages(true).can_manage_video_chats(true).can_restrict_members(true).can_promote_members(true).can_change_info(true).can_invite_users(true).can_pin_messages(true).can_manage_topics(true).can_post_stories(true).can_manage_direct_messages(true).can_manage_tags(true).can_send_welcome_messages(true).is_anonymous(true).can_post_messages(true).can_edit_messages(true).can_edit_stories(true).can_delete_stories(true).await;
 }
 
 #[rustfmt::skip]
@@ -272,7 +275,7 @@ async fn set_group_16(client: &BotClient) {
     let _ = client.send_location(1_i64, 1.0_f64, 1.0_f64).message_thread_id(1_i64).direct_messages_topic_id(1_i64).horizontal_accuracy(1.0_f64).live_period(1_u32).heading(1_u16).proximity_alert_radius(1_u32).disable_notification(true).reply_markup(fixtures::inline_keyboard()).receiver_user_id(1_i64).callback_query_id("x").business_connection_id("x").allow_paid_broadcast(true).message_effect_id("x").suggested_post_parameters(fixtures::suggested_post()).protect_content(true).reply_parameters(fixtures::reply_to(7)).await;
     let _ = client.send_media_group(1_i64, vec![fixtures::input_media()]).message_thread_id(1_i64).direct_messages_topic_id(1_i64).business_connection_id("x").disable_notification(true).protect_content(true).reply_parameters(fixtures::reply_to(7)).allow_paid_broadcast(true).message_effect_id("x").await;
     let _ = client.send_message(1_i64, "x").business_connection_id("x").message_thread_id(1_i64).direct_messages_topic_id(1_i64).parse_mode(ParseMode::HTML).entities(Vec::new()).link_preview_options(Default::default()).disable_notification(true).protect_content(true).allow_paid_broadcast(true).message_effect_id("x").reply_parameters(fixtures::reply_to(7)).reply_to(1_i64).reply_to_ephemeral(1_i64).reply_markup(fixtures::inline_keyboard()).suggested_post_parameters(fixtures::suggested_post()).receiver_user_id(1_i64).callback_query_id("x").await;
-    let _ = client.send_message_draft(1_i64, 1_i64, "x").parse_mode(ParseMode::HTML).entities(Vec::new()).message_thread_id(1_i64).await;
+    let _ = client.send_message_draft(1_i64, 1_i64, "x").parse_mode(ParseMode::HTML).entities(Vec::new()).message_thread_id(1_i64).can_stop(true).keep_on_stop(true).await;
     let _ = client.send_paid_media(1_i64, 1_u32, vec![fixtures::paid_media()]).business_connection_id("x").payload("x").caption("x").parse_mode(ParseMode::HTML).show_caption_above_media(true).disable_notification(true).protect_content(true).reply_parameters(fixtures::reply_to(7)).reply_markup(fixtures::inline_keyboard()).allow_paid_broadcast(true).caption_entities(Vec::new()).direct_messages_topic_id(1_i64).message_thread_id(1_i64).suggested_post_parameters(fixtures::suggested_post()).await;
 }
 
@@ -281,7 +284,7 @@ async fn set_group_17(client: &BotClient) {
     let _ = client.send_photo(1_i64, fixtures::input_file()).business_connection_id("x").message_thread_id(1_i64).direct_messages_topic_id(1_i64).caption("x").parse_mode(ParseMode::HTML).has_spoiler(true).caption_entities(Vec::new()).show_caption_above_media(true).disable_notification(true).protect_content(true).allow_paid_broadcast(true).reply_parameters(fixtures::reply_to(7)).reply_markup(fixtures::inline_keyboard()).suggested_post_parameters(fixtures::suggested_post()).receiver_user_id(1_i64).callback_query_id("x").message_effect_id("x").await;
     let _ = client.send_poll(1_i64, "x", vec![fixtures::poll_option()]).message_thread_id(1_i64).is_anonymous(true).allows_multiple_answers(true).allows_revoting(true).quiz(vec![1_u8]).explanation("x").explanation_parse_mode(ParseMode::HTML).explanation_entities(Vec::new()).open_period(1_u32).close_date(1_i64).shuffle_options(true).allow_adding_options(true).hide_results_until_closes(true).description("x").description_parse_mode(ParseMode::HTML).description_entities(Vec::new()).question_parse_mode(ParseMode::HTML).question_entities(Vec::new()).disable_notification(true).reply_markup(fixtures::inline_keyboard()).members_only(true).country_codes(vec!["x"]).media(fixtures::poll_media()).explanation_media(fixtures::poll_media()).business_connection_id("x").allow_paid_broadcast(true).message_effect_id("x").is_closed(true).protect_content(true).reply_parameters(fixtures::reply_to(7)).await;
     let _ = client.send_rich_message(1_i64, fixtures::rich_message()).business_connection_id("x").message_thread_id(1_i64).direct_messages_topic_id(1_i64).disable_notification(true).protect_content(true).allow_paid_broadcast(true).message_effect_id("x").suggested_post_parameters(fixtures::suggested_post()).reply_parameters(fixtures::reply_to(7)).reply_markup(fixtures::inline_keyboard()).receiver_user_id(1_i64).callback_query_id("x").await;
-    let _ = client.send_rich_message_draft(1_i64, 1_i64, fixtures::rich_message()).message_thread_id(1_i64).await;
+    let _ = client.send_rich_message_draft(1_i64, 1_i64, fixtures::rich_message()).message_thread_id(1_i64).can_stop(true).keep_on_stop(true).await;
     let _ = client.send_sticker(1_i64, fixtures::input_file()).business_connection_id("x").message_thread_id(1_i64).direct_messages_topic_id(1_i64).disable_notification(true).message_effect_id("x").protect_content(true).allow_paid_broadcast(true).reply_parameters(fixtures::reply_to(7)).reply_markup(fixtures::inline_keyboard()).suggested_post_parameters(fixtures::suggested_post()).receiver_user_id(1_i64).callback_query_id("x").emoji("x".to_owned()).await;
     let _ = client.send_venue(1_i64, 1.0_f64, 1.0_f64, "x", "x").message_thread_id(1_i64).direct_messages_topic_id(1_i64).foursquare_id("x").foursquare_type("x").google_place_id("x").google_place_type("x").disable_notification(true).protect_content(true).reply_parameters(fixtures::reply_to(7)).reply_markup(fixtures::inline_keyboard()).receiver_user_id(1_i64).callback_query_id("x").business_connection_id("x").allow_paid_broadcast(true).message_effect_id("x").suggested_post_parameters(fixtures::suggested_post()).await;
     let _ = client.send_video(1_i64, fixtures::input_file()).business_connection_id("x").message_thread_id(1_i64).direct_messages_topic_id(1_i64).disable_notification(true).message_effect_id("x").protect_content(true).allow_paid_broadcast(true).reply_parameters(fixtures::reply_to(7)).reply_markup(fixtures::inline_keyboard()).suggested_post_parameters(fixtures::suggested_post()).receiver_user_id(1_i64).callback_query_id("x").caption("x").parse_mode(ParseMode::HTML).caption_entities(Vec::new()).show_caption_above_media(true).has_spoiler(true).duration(1_u32).width(1_u32).height(1_u32).supports_streaming(true).cover("x".to_owned()).start_timestamp(1_i64).thumbnail("x".to_owned()).await;
@@ -321,6 +324,7 @@ async fn set_group_20(client: &BotClient) {
     let _ = client.set_my_description().description("x").language_code("x").await;
     let _ = client.set_my_name().name("x").language_code("x").await;
     let _ = client.set_my_profile_photo(fixtures::profile_photo()).await;
+    let _ = client.set_my_settings().supports_inline_queries(true).inline_query_placeholder("x").needs_inline_query_location(true).inline_feedback_share_denominator(1_u32).can_join_groups(true).can_read_all_group_messages(true).can_connect_to_business(true).can_manage_bots(true).supports_guest_queries(true).supports_join_request_queries(true).has_topics_enabled(true).allows_users_to_create_topics(true).has_topic_sidebar(true).can_communicate_with_bots(true).callback_query_mode(CallbackQueryMode::Auto).await;
     let _ = client.set_my_short_description().short_description("x").language_code("x").await;
 }
 
@@ -357,12 +361,12 @@ async fn set_group_23(client: &BotClient) {
     let _ = client.unpin_chat_message(1_i64).message_id(1_i64).business_connection_id("x").await;
     let _ = client.upgrade_gift("x", "x").keep_original_details(true).star_count(1_u32).await;
     let _ = client.upload_sticker_file(1_i64, fixtures::input_file(), StickerFormat::Static).await;
-    let _ = client.verify_chat(1_i64).custom_description("x").await;
+    let _ = client.verify_chat(1_i64).custom_description("x").custom_description_parse_mode(ParseMode::HTML).custom_description_entities(Vec::new()).await;
 }
 
 #[rustfmt::skip]
 async fn set_group_24(client: &BotClient) {
-    let _ = client.verify_user(1_i64).custom_description("x").await;
+    let _ = client.verify_user(1_i64).custom_description("x").custom_description_parse_mode(ParseMode::HTML).custom_description_entities(Vec::new()).await;
 }
 
 /// Calls every entry point with **every setter applied**.

@@ -1422,6 +1422,12 @@ impl BotClient {
     pub fn get_my_short_description(&self) -> GetMyShortDescription {
         GetMyShortDescription::new(self.clone())
     }
+    /// Calls `setMySettings` — changes the bot's settings (Bot API 10.5).
+    ///
+    /// Settings that are not set on the builder stay as they are.
+    pub fn set_my_settings(&self) -> SetMySettings {
+        SetMySettings::new(self.clone())
+    }
     /// Calls `setMyDefaultAdministratorRights` — sets the default admin rights suggested to users.
     pub fn set_my_default_administrator_rights(&self) -> SetMyDefaultAdministratorRights {
         SetMyDefaultAdministratorRights::new(self.clone())
@@ -1526,6 +1532,10 @@ impl BotClient {
     pub fn get_available_gifts(&self) -> GetAvailableGifts {
         GetAvailableGifts::new(self.clone())
     }
+    /// Calls `getUniqueGift` — returns a unique gift by its name (Bot API 10.4).
+    pub fn get_unique_gift(&self, name: impl Into<String>) -> GetUniqueGift {
+        GetUniqueGift::new(self.clone(), name)
+    }
     /// Calls `sendGift` — sends a gift to a user or channel chat.
     ///
     /// Chain `.user_id(id)` or `.chat_id(id)` to specify the recipient.
@@ -1569,6 +1579,15 @@ impl BotClient {
         owned_gift_id: impl Into<String>,
     ) -> ConvertGiftToStars {
         ConvertGiftToStars::new(self.clone(), business_connection_id, owned_gift_id)
+    }
+    /// Calls `deleteBusinessAccountGift` — deletes a business account's regular gift
+    /// without receiving Telegram Stars for it (Bot API 10.4).
+    pub fn delete_business_account_gift(
+        &self,
+        business_connection_id: impl Into<String>,
+        owned_gift_id: impl Into<String>,
+    ) -> DeleteBusinessAccountGift {
+        DeleteBusinessAccountGift::new(self.clone(), business_connection_id, owned_gift_id)
     }
     /// Calls `upgradeGift` — upgrades a regular gift to a unique gift.
     pub fn upgrade_gift(

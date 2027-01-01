@@ -154,6 +154,15 @@ impl Filter for InlineQueryFilter {
     }
 }
 
+/// Passes only for [`StoppedMessageGeneration`](rustigram_types::update::UpdateKind::StoppedMessageGeneration) updates.
+#[derive(Clone, Copy)]
+pub struct StoppedMessageGenerationFilter;
+impl Filter for StoppedMessageGenerationFilter {
+    fn check(&self, ctx: &Context) -> bool {
+        ctx.stopped_message_generation().is_some()
+    }
+}
+
 #[derive(Clone)]
 /// Passes when the message is a bot command matching `command`.
 ///
@@ -361,6 +370,10 @@ pub mod filters {
     /// Passes for any `InlineQuery` update.
     pub fn inline_query() -> InlineQueryFilter {
         InlineQueryFilter
+    }
+    /// Passes when a user stopped a message draft.
+    pub fn stopped_message_generation() -> StoppedMessageGenerationFilter {
+        StoppedMessageGenerationFilter
     }
     /// Passes when the message is the given bot command (case-insensitive).
     pub fn command(cmd: impl Into<String>) -> CommandFilter {

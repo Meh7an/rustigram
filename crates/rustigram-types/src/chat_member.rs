@@ -104,6 +104,9 @@ pub struct ChatMemberAdministrator {
     /// Allows editing the tags of regular members; groups and supergroups only.
     #[serde(default)]
     pub can_manage_tags: bool,
+    /// Allows managing chat welcome messages, or directly sending them in the case of bots.
+    #[serde(default)]
+    pub can_send_welcome_messages: bool,
     /// Custom title shown instead of "Administrator".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_title: Option<String>,

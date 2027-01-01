@@ -313,6 +313,30 @@ fn a_bot_full_info_decodes_without_any_one_capability() {
     );
 }
 
+/// Administrator rights from a server older than Bot API 10.3 decode.
+///
+/// The spec marks `can_send_welcome_messages` required, as it does the
+/// capabilities above. Without the default, every administrator in a membership
+/// update would cost the whole update.
+#[test]
+fn administrator_rights_decode_without_welcome_messages() {
+    let spec = common::load();
+    for name in ["ChatAdministratorRights", "ChatMemberAdministrator"] {
+        let mut older = payload(&spec, name, Fill::All, 0).expect("the payload builds");
+        older
+            .as_object_mut()
+            .and_then(|rights| rights.remove("can_send_welcome_messages"))
+            .unwrap_or_else(|| panic!("the {name} payload has no such right"));
+        let encoded =
+            round_trip_by_name(name, &older).unwrap_or_else(|why| panic!("{name}: {why}"));
+        assert_eq!(
+            encoded["can_send_welcome_messages"],
+            json!(false),
+            "{name}: a right the server does not know is not granted"
+        );
+    }
+}
+
 /// Every type the optionality sweep covers is one the dispatch table knows.
 ///
 /// Keeps this file honest about its own scope: it inherits the round-trip

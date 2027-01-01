@@ -5,7 +5,7 @@ use rustigram_api::BotClient;
 use rustigram_types::inline::InlineQuery;
 use rustigram_types::message::Message;
 use rustigram_types::update::CallbackQuery;
-use rustigram_types::update::{Update, UpdateKind};
+use rustigram_types::update::{MessageGenerationStopped, Update, UpdateKind};
 use rustigram_types::user::ChatId;
 
 use crate::error::BotResult;
@@ -91,12 +91,21 @@ impl Context {
     }
 
     /// Returns the chat ID from the current update as a [`ChatId`], if available.
+    ///
+    /// `None` for a callback query without a message, such as one from an inline
+    /// message. With
+    /// [`callback_query_mode`](rustigram_api::methods::SetMySettings::callback_query_mode)
+    /// set to `Auto` or `Inline`, buttons on the bot's own messages can send such
+    /// queries too. [`Context::reply_ephemeral`] works without a chat.
     #[must_use]
     pub fn chat_id(&self) -> Option<ChatId> {
         self.update.chat_id().map(ChatId::Id)
     }
 
     /// Returns the sender's user ID, if available.
+    ///
+    /// `None` when a user stopped a draft, because the update names only the
+    /// chat. It is a private chat, so [`Context::chat_id`] is the user's ID.
     #[must_use]
     pub fn from_id(&self) -> Option<i64> {
         self.update.from().map(|u| u.id)
@@ -116,6 +125,32 @@ impl Context {
     pub fn inline_query(&self) -> Option<&InlineQuery> {
         match &self.update.kind {
             UpdateKind::InlineQuery(q) => Some(q),
+            _ => None,
+        }
+    }
+
+    /// Returns the [`MessageGenerationStopped`] if a user stopped a draft.
+    ///
+    /// Only drafts sent with `.can_stop(true)` have a stop button.
+    ///
+    /// ```rust,no_run
+    /// use rustigram_bot::{BotResult, Context};
+    ///
+    /// // .on(filters::stopped_message_generation(), handler_fn(on_stop))
+    /// async fn on_stop(ctx: Context) -> BotResult<()> {
+    ///     if let Some(stopped) = ctx.stopped_message_generation() {
+    ///         println!("stop generating draft {}", stopped.draft_id);
+    ///     }
+    ///     if let Some(reply) = ctx.reply("The text so far") {
+    ///         reply.await?;
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn stopped_message_generation(&self) -> Option<&MessageGenerationStopped> {
+        match &self.update.kind {
+            UpdateKind::StoppedMessageGeneration(s) => Some(s),
             _ => None,
         }
     }
@@ -159,12 +194,19 @@ impl Context {
     /// Sends a text reply to the current chat, automatically setting
     /// `reply_to_message_id` to the incoming message.
     ///
+    /// When a user stopped a draft there is no message to reply to, so the text
+    /// goes to the topic the draft was in.
+    ///
     /// Returns `None` when the update has no associated chat.
     pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
         let chat_id = self.chat_id()?;
         let mut builder = self.bot.send_message(chat_id, text);
         if let Some(msg) = self.message() {
             builder = builder.reply_to(msg.message_id);
+        }
+        let stopped = self.stopped_message_generation();
+        if let Some(thread_id) = stopped.and_then(|s| s.message_thread_id) {
+            builder = builder.message_thread_id(thread_id);
         }
         Some(builder)
     }

@@ -6,15 +6,14 @@
 
 mod dispatch_support;
 
-use dispatch_support::{client, client_for, message, text_update, user};
+use dispatch_support::{client, message, sent_for, text_update, user};
 use rustigram_api::methods::sending::SendMessage;
 use rustigram_api::Error;
 use rustigram_bot::error::BotError;
 use rustigram_bot::Context;
 use rustigram_types::message::Message;
 use rustigram_types::update::{CallbackQuery, Update, UpdateKind};
-use serde_json::{json, Value};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use serde_json::json;
 
 /// A button press, on a message the bot can see or on one it cannot.
 fn press(message: Option<Message>) -> Update {
@@ -33,34 +32,9 @@ fn press(message: Option<Message>) -> Update {
     }
 }
 
-/// Sends `reply_ephemeral("secret")`, changed by `setters`, and returns the
-/// method path and body Telegram would receive.
-async fn sent_after(
-    update: Update,
-    setters: impl FnOnce(SendMessage) -> SendMessage,
-) -> (String, Value) {
-    let server = MockServer::start().await;
-    Mock::given(wiremock::matchers::any())
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "ok": true, "result": {} })))
-        .mount(&server)
-        .await;
-
-    let ctx = Context::new(update, client_for(&server.uri()));
-    let reply = ctx
-        .reply_ephemeral("secret")
-        .expect("the update is a callback query");
-    let _ = setters(reply).await;
-
-    let requests = server
-        .received_requests()
-        .await
-        .expect("the mock records requests");
-    assert_eq!(requests.len(), 1, "one reply is one request");
-    let method = requests[0].url.path().rsplit('/').next();
-    (
-        method.unwrap_or_default().to_owned(),
-        serde_json::from_slice(&requests[0].body).expect("the body is JSON"),
-    )
+fn secret(ctx: &Context) -> SendMessage {
+    ctx.reply_ephemeral("secret")
+        .expect("the update is a callback query")
 }
 
 /// The reply names the button press and no chat, whether or not the query has a
@@ -71,7 +45,7 @@ async fn sent_after(
 async fn a_reply_needs_only_the_callback_query() {
     for message in [None, Some(message("press me"))] {
         let had_message = message.is_some();
-        let sent = sent_after(press(message), |reply| reply).await;
+        let sent = sent_for(press(message), secret).await;
         assert_eq!(
             sent,
             (
@@ -91,7 +65,7 @@ async fn a_reply_needs_only_the_callback_query() {
 /// The chat would be made up, and a message with a receiver is sent to it.
 #[tokio::test]
 async fn a_receiver_does_not_bring_in_a_chat() {
-    let (_, body) = sent_after(press(None), |reply| reply.receiver_user_id(7)).await;
+    let (_, body) = sent_for(press(None), |ctx| secret(ctx).receiver_user_id(7)).await;
     assert_eq!(body.get("chat_id"), None, "sent: {body}");
 }
 
