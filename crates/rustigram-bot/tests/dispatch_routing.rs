@@ -356,7 +356,7 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
         ),
         kind!(
             CallbackQuery,
-            json!({ "id": "1", "from": from, "chat_instance": "c" })
+            json!({ "id": "1", "from": from, "message": msg, "chat_instance": "c" })
         ),
         kind!(
             ShippingQuery,
@@ -387,7 +387,8 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
         kind!(
             PollAnswer,
             json!({
-                "poll_id": "1", "option_ids": [0], "option_persistent_ids": ["a"]
+                "poll_id": "1", "user": from, "option_ids": [0],
+                "option_persistent_ids": ["a"]
             })
         ),
         kind!(
@@ -413,7 +414,7 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
         kind!(
             MessageReaction,
             json!({
-                "chat": chat_json, "message_id": 1, "date": 1_700_000_000,
+                "chat": chat_json, "message_id": 1, "user": from, "date": 1_700_000_000,
                 "old_reaction": [], "new_reaction": []
             })
         ),
@@ -472,8 +473,8 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
         kind!(
             WidgetQuery,
             json!({
-                "id": "1", "from": from, "chat_instance": "c",
-                "type": { "type": "data" }, "data": "d"
+                "id": "1", "from": from, "chat": chat_json, "message_id": 1,
+                "chat_instance": "c", "type": { "type": "data" }, "data": "d"
             })
         ),
         kind!(
@@ -533,6 +534,101 @@ async fn context_reads_a_message_from_every_kind_that_carries_one() {
          using ctx.text() is blind to them:\n{}",
         blind.len(),
         blind.join("\n")
+    );
+}
+
+/// `Context` names the chat and the user of every update that has them.
+///
+/// What to expect is read from the JSON of the update, so a new kind is held to
+/// this rule as soon as it is in the table above.
+#[test]
+fn context_names_the_chat_and_user_of_every_kind() {
+    let id = |place: &serde_json::Value| place["id"].as_i64();
+    let mut wrong = Vec::new();
+
+    for (name, kind) in every_update_kind() {
+        let json = serde_json::to_value(&kind).expect("the kind encodes");
+        let body = json
+            .as_object()
+            .and_then(|kind| kind.values().next())
+            .expect("a kind holds one payload");
+        let chat = id(&body["chat"]).or(id(&body["message"]["chat"]));
+        let user = id(&body["from"]).or(id(&body["user"]));
+
+        let ctx = Context::new(
+            Update {
+                update_id: 1,
+                kind: *kind,
+            },
+            client(),
+        );
+        let found = (ctx.chat_id(), ctx.from_id());
+        let expected = (chat.map(ChatId::Id), user);
+        if found != expected {
+            wrong.push(format!("  {name}: {found:?} instead of {expected:?}"));
+        }
+    }
+
+    assert!(
+        wrong.is_empty(),
+        "`Context` misses the chat or the user of {} update kind(s):\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// An update that only reports a change in a chat is not something to reply to.
+///
+/// A catch-all handler that replies to whatever arrives would otherwise post in
+/// a group each time someone joins, reacts or boosts it. A new kind with a chat
+/// fails this test until someone decides which of the two it is.
+#[test]
+fn a_change_in_a_chat_gets_no_reply() {
+    let mut replied = Vec::new();
+    let mut silent = Vec::new();
+
+    for (name, kind) in every_update_kind() {
+        let ctx = Context::new(
+            Update {
+                update_id: 1,
+                kind: *kind,
+            },
+            client(),
+        );
+        if ctx.reply("hi").is_some() {
+            replied.push(name);
+        } else if ctx.chat_id().is_some() {
+            silent.push(name);
+        }
+    }
+
+    assert_eq!(
+        replied,
+        [
+            "Message",
+            "EditedMessage",
+            "ChannelPost",
+            "EditedChannelPost",
+            "BusinessMessage",
+            "EditedBusinessMessage",
+            "CallbackQuery",
+            "GuestMessage",
+            "StoppedMessageGeneration",
+            "WidgetQuery",
+        ]
+    );
+    assert_eq!(
+        silent,
+        [
+            "MyChatMember",
+            "ChatMember",
+            "ChatJoinRequest",
+            "MessageReaction",
+            "MessageReactionCount",
+            "ChatBoost",
+            "RemovedChatBoost",
+            "DeletedBusinessMessages",
+        ]
     );
 }
 

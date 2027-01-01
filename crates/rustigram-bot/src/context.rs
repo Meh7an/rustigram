@@ -40,8 +40,8 @@ use crate::error::BotResult;
 /// # Sending replies
 ///
 /// `ctx.reply(text)` is a shortcut that sends a message to the current chat
-/// and automatically sets `reply_to_message_id`. It returns `None` when the
-/// update has no associated chat (e.g. inline queries).
+/// and automatically sets `reply_to_message_id`. It returns `None` when there is
+/// nothing to reply to (e.g. inline queries and membership changes).
 ///
 /// ```rust,ignore
 /// if let Some(reply) = ctx.reply("Got it!") {
@@ -93,6 +93,9 @@ impl Context {
 
     /// Returns the chat ID from the current update as a [`ChatId`], if available.
     ///
+    /// For a join request this is the chat the user wants to join, not the private
+    /// chat with the user.
+    ///
     /// `None` for a callback query without a message, such as one from an inline
     /// message. With
     /// [`callback_query_mode`](rustigram_api::methods::SetMySettings::callback_query_mode)
@@ -106,7 +109,10 @@ impl Context {
         self.update.chat_id().map(ChatId::Id)
     }
 
-    /// Returns the sender's user ID, if available.
+    /// Returns the ID of the user the update comes from, if available.
+    ///
+    /// For a change of membership this is who made the change, which can be someone
+    /// else than the member.
     ///
     /// `None` when a user stopped a draft, because the update names only the
     /// chat. It is a private chat, so [`Context::chat_id`] is the user's ID.
@@ -264,8 +270,15 @@ impl Context {
     /// goes to the topic the draft was in. After a query from a widget, it replies
     /// to the message with the widget. That does not answer the query itself.
     ///
-    /// Returns `None` when the update has no associated chat.
+    /// Returns `None` when the update has no associated chat, and when it only
+    /// reports a change in one: a membership, a join request, a reaction, a boost or
+    /// deleted business messages. A catch-all handler that replies to everything
+    /// then does not post in a group because someone joined it. To write there
+    /// anyway, pass [`Context::chat_id`] to [`BotClient::send_message`].
     pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
+        if self.only_reports_a_change() {
+            return None;
+        }
         let chat_id = self.chat_id()?;
         let mut builder = self.bot.send_message(chat_id, text);
         let widget_message = self.widget_query().and_then(|q| q.message_id);
@@ -277,6 +290,22 @@ impl Context {
             builder = builder.message_thread_id(thread_id);
         }
         Some(builder)
+    }
+
+    /// Whether the update only reports a change in its chat, which leaves nothing to
+    /// reply to.
+    fn only_reports_a_change(&self) -> bool {
+        matches!(
+            self.update.kind,
+            UpdateKind::MyChatMember(_)
+                | UpdateKind::ChatMember(_)
+                | UpdateKind::ChatJoinRequest(_)
+                | UpdateKind::MessageReaction(_)
+                | UpdateKind::MessageReactionCount(_)
+                | UpdateKind::ChatBoost(_)
+                | UpdateKind::RemovedChatBoost(_)
+                | UpdateKind::DeletedBusinessMessages(_)
+        )
     }
 
     /// Replies to a button press with a message that only the user who pressed

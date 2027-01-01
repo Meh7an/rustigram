@@ -90,8 +90,10 @@ pub enum UpdateKind {
 }
 
 impl Update {
-    /// Returns the `chat_id` if the update contains a message, a callback query or
-    /// a widget query, or if a user stopped a draft.
+    /// Returns the identifier of the chat the update happened in, if it names one.
+    ///
+    /// For a join request this is the chat the user wants to join. To write to the
+    /// user, use [`ChatJoinRequest::user_chat_id`].
     ///
     /// Some queries have no chat: a callback query without a
     /// [`message`](CallbackQuery::message), a query from a widget in an inline
@@ -107,13 +109,24 @@ impl Update {
             | UpdateKind::EditedBusinessMessage(m)
             | UpdateKind::GuestMessage(m) => Some(m.chat.id),
             UpdateKind::CallbackQuery(q) => q.message.as_ref().map(|m| m.chat.id),
+            UpdateKind::MyChatMember(c) | UpdateKind::ChatMember(c) => Some(c.chat.id),
+            UpdateKind::ChatJoinRequest(r) => Some(r.chat.id),
+            UpdateKind::MessageReaction(r) => Some(r.chat.id),
+            UpdateKind::MessageReactionCount(r) => Some(r.chat.id),
+            UpdateKind::ChatBoost(b) => Some(b.chat.id),
+            UpdateKind::RemovedChatBoost(b) => Some(b.chat.id),
+            UpdateKind::DeletedBusinessMessages(d) => Some(d.chat.id),
             UpdateKind::StoppedMessageGeneration(s) => Some(s.chat.id),
             UpdateKind::WidgetQuery(q) => q.chat.as_ref().map(|c| c.id),
             _ => None,
         }
     }
 
-    /// Returns the `from` user if available.
+    /// Returns the user the update comes from, if it names one.
+    ///
+    /// For a change of membership this is who made the change, which can be someone
+    /// else than the member. A boost has no such user, only a
+    /// [`source`](ChatBoost::source).
     ///
     /// `None` when a user stopped a draft, because Telegram names only the chat.
     /// Drafts are sent to private chats, so [`chat_id`](Self::chat_id) is also
@@ -132,7 +145,14 @@ impl Update {
             UpdateKind::InlineQuery(q) => Some(&q.from),
             UpdateKind::ShippingQuery(q) => Some(&q.from),
             UpdateKind::PreCheckoutQuery(q) => Some(&q.from),
+            UpdateKind::ChosenInlineResult(r) => Some(&r.from),
             UpdateKind::PollAnswer(a) => a.user.as_ref(),
+            UpdateKind::MyChatMember(c) | UpdateKind::ChatMember(c) => Some(&c.from),
+            UpdateKind::ChatJoinRequest(r) => Some(&r.from),
+            UpdateKind::MessageReaction(r) => r.user.as_ref(),
+            UpdateKind::ManagedBot(m) => Some(&m.user),
+            UpdateKind::BusinessConnection(b) => Some(&b.user),
+            UpdateKind::PurchasedPaidMedia(p) => Some(&p.from),
             UpdateKind::Subscription(s) => Some(&s.user),
             UpdateKind::WidgetQuery(q) => Some(&q.from),
             UpdateKind::SharedWidgetQuery(q) => Some(&q.from),
