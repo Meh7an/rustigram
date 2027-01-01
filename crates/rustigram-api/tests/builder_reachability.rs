@@ -162,7 +162,7 @@ fn builders(source: &str) -> Vec<Builder> {
     // builder -> API method. Two forms, and missing either loses most of the
     // surface: `impl_into_future!(SendDice, Message, "sendDice")` names the
     // method as its third argument, while a hand-written `impl IntoFuture for X`
-    // names it in the `post_json`/`post_multipart` call inside.
+    // names it in the `post_…` call inside.
     let mut method_of: BTreeMap<String, String> = BTreeMap::new();
 
     let mut from = 0;
@@ -199,8 +199,14 @@ fn builders(source: &str) -> Vec<Builder> {
                 .take_while(|c| c.is_alphanumeric() || *c == '_')
                 .collect();
             let body = block_at(source, start);
-            for call in ["post_json(\"", "post_multipart(\""] {
-                if let Some(m) = body.split(call).nth(1).and_then(|r| r.split('"').next()) {
+            for call in ["post_json(", "post_multipart(", "post_with_attachments("] {
+                // The method name may be on a line of its own.
+                let method = body
+                    .split(call)
+                    .nth(1)
+                    .and_then(|args| args.trim_start().strip_prefix('"'))
+                    .and_then(|name| name.split('"').next());
+                if let Some(m) = method {
                     method_of
                         .entry(name.clone())
                         .or_insert_with(|| m.to_owned());

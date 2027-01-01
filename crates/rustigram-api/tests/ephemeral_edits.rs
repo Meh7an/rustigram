@@ -6,37 +6,18 @@
 
 mod mock;
 
-use mock::fixtures;
+use mock::fixtures::{self, file};
 use rustigram_api::methods::editing::EditEphemeralMessageMedia;
 use rustigram_api::{BotClient, Error};
-use rustigram_types::file::{InputFile, InputMedia};
+use rustigram_types::file::InputMedia;
 use serde_json::{json, Value};
-use wiremock::Request;
 
 fn media(value: Value) -> InputMedia {
     serde_json::from_value(value).expect("the media decodes")
 }
 
-fn file(filename: &str, content: &str) -> InputFile {
-    InputFile::Bytes {
-        filename: filename.to_owned(),
-        data: content.as_bytes().to_vec(),
-        mime_type: "application/octet-stream".to_owned(),
-    }
-}
-
 fn edit(client: &BotClient, media: InputMedia) -> EditEphemeralMessageMedia {
     client.edit_ephemeral_message_media(-1001, 42, 7, media)
-}
-
-/// The filename and content of an uploaded file, by the name it was sent under.
-fn uploaded(request: &Request, name: &str) -> Option<(String, String)> {
-    let body = String::from_utf8_lossy(&request.body);
-    let (_, part) = body.split_once(&format!("; name=\"{name}\"; filename=\""))?;
-    let (filename, rest) = part.split_once('"')?;
-    let (_, content) = rest.split_once("\r\n\r\n")?;
-    let (content, _) = content.split_once("\r\n--")?;
-    Some((filename.to_owned(), content.to_owned()))
 }
 
 /// Every attached file is uploaded under the name the media refers to, next to
@@ -83,15 +64,8 @@ async fn an_edit_with_an_upload_sends_the_files() {
         let sent: Value = serde_json::from_str(&text).expect("the field is JSON");
         assert_eq!(sent, expected, "`{field}`");
     }
-    let pair = |filename: &str, content: &str| Some((filename.to_owned(), content.to_owned()));
-    assert_eq!(
-        uploaded(&request, "clip"),
-        pair("clip.mp4", "moving pictures")
-    );
-    assert_eq!(
-        uploaded(&request, "front"),
-        pair("front.jpg", "one picture")
-    );
+    mock::assert_multipart_file(&request, "clip", "clip.mp4", "moving pictures");
+    mock::assert_multipart_file(&request, "front", "front.jpg", "one picture");
 }
 
 /// Media that is already on Telegram, or on the web, goes as JSON.

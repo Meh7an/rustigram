@@ -15,7 +15,8 @@
 //!
 //! Media can be reused, but it is nested the same way, and one item can refer to
 //! several files. There the caller names each file, and [`check_attachments`]
-//! compares those names with the references.
+//! compares those names with the references. Those methods all send through
+//! `BotClient::post_with_attachments`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,7 +30,8 @@ use crate::error::{Error, Result};
 /// Files to upload, by the name the parameters refer to them with.
 pub(crate) type Attachments = BTreeMap<String, InputFile>;
 
-/// The fields of an `InputMedia` that can refer to an uploaded file.
+/// The fields of an `InputMedia` or `InputPaidMedia` that can refer to an
+/// uploaded file.
 const MEDIA_FILE_FIELDS: [&str; 4] = ["media", "photo", "thumbnail", "cover"];
 
 /// One parameter, flattened into what a form field needs.
@@ -133,14 +135,22 @@ fn file_part(file: InputFile) -> Result<Part> {
 /// Checks that every `attach://` reference in the media has a file, and every
 /// file a reference.
 ///
+/// `media` is one item or a list of them, as the method takes it. Two items may
+/// refer to the same file.
+///
 /// # Errors
 ///
 /// [`Error::Serialization`], naming the first reference or file left over.
 pub(crate) fn check_attachments<M: Serialize>(media: &M, files: &Attachments) -> Result<()> {
     let media = serde_json::to_value(media)?;
-    let referenced: BTreeSet<&str> = MEDIA_FILE_FIELDS
+    let items = match &media {
+        serde_json::Value::Array(items) => items.as_slice(),
+        item => std::slice::from_ref(item),
+    };
+    let referenced: BTreeSet<&str> = items
         .iter()
-        .filter_map(|field| media.get(field)?.as_str()?.strip_prefix("attach://"))
+        .flat_map(|item| MEDIA_FILE_FIELDS.iter().filter_map(|field| item.get(field)))
+        .filter_map(|file| file.as_str()?.strip_prefix("attach://"))
         .collect();
     let attached: BTreeSet<&str> = files.keys().map(String::as_str).collect();
 

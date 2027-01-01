@@ -43,6 +43,15 @@ pub fn uploaded_file() -> InputFile {
     }
 }
 
+/// An upload with a name and content a test can look for in the request.
+pub fn file(filename: &str, content: &str) -> InputFile {
+    InputFile::Bytes {
+        filename: filename.to_owned(),
+        data: content.as_bytes().to_vec(),
+        mime_type: "application/octet-stream".to_owned(),
+    }
+}
+
 pub fn input_media() -> InputMedia {
     build(json!({ "type": "photo", "media": "test-file-id" }))
 }

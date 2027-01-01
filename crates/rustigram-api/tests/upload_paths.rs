@@ -1,10 +1,10 @@
-//! The three upload paths that are not media sends.
+//! The upload paths that are not media sends.
 //!
 //! `media_send_paths` covers the ten builders that take an `InputFile` as their
-//! subject and can send it either way. Three more methods build a multipart form
-//! and are not media sends at all — `setMyProfilePhoto` always uploads,
-//! `setStickerSetThumbnail` and `setWebhook` upload only when given bytes — and
-//! nothing exercised any of them.
+//! subject and can send it either way. A few more methods build a multipart form
+//! and are not media sends at all — profile photos and stories have to be
+//! uploaded, `setStickerSetThumbnail` and `setWebhook` upload only when given
+//! bytes — and nothing exercised any of them.
 //!
 //! That is the same unlit space the two multipart defects came from: seven
 //! builders dropping `protect_content` and `reply_parameters`, then
@@ -17,41 +17,72 @@
 mod mock;
 
 use mock::fixtures;
-use rustigram_types::file::{InputFile, InputProfilePhoto, InputProfilePhotoStatic};
+use rustigram_types::file::{InputFile, InputProfilePhoto};
+use rustigram_types::story::InputStoryContent;
+use serde_json::{json, Value};
 
-/// A profile photo is uploaded as multipart with the JSON descriptor attached.
+/// Profile photos and stories are uploaded with the object that describes them,
+/// and the object refers to the file.
 ///
-/// `setMyProfilePhoto` has no JSON path — Telegram requires the file itself, so
-/// the form is built on every call. It also takes a typed `InputProfilePhoto`
-/// now, which the crate serialises; before, callers passed a pre-serialised
-/// string and this code never ran under test.
+/// Telegram takes nothing but a new file here. `setMyProfilePhoto` used to send
+/// the object without one, and the test it had looked only at the field names.
 #[tokio::test]
-async fn setting_a_profile_photo_uploads_a_multipart_form() {
+async fn a_file_that_has_to_be_new_is_uploaded_with_its_description() {
     let (server, client) = mock::spawn().await;
     mock::mount_catch_all(&server).await;
+    let file = || fixtures::file("new.bin", "new content");
+    let photo = |value: Value| -> InputProfilePhoto {
+        serde_json::from_value(value).expect("the photo decodes")
+    };
+    let story = |value: Value| -> InputStoryContent {
+        serde_json::from_value(value).expect("the story decodes")
+    };
+    let still = json!({ "type": "static", "photo": "" });
+    let animated = json!({ "type": "animated", "animation": "", "main_frame_timestamp": 1.5 });
+    let picture = json!({ "type": "photo", "photo": "" });
+    let video = json!({ "type": "video", "video": "", "duration": 2.5 });
 
-    let _ = client
-        .set_my_profile_photo(InputProfilePhoto::Static(InputProfilePhotoStatic {
-            photo: "attach://photo".to_owned(),
-        }))
-        .await;
+    for value in [&still, &animated] {
+        let photo = || photo(value.clone());
+        let _ = client.set_my_profile_photo(photo()).upload(file()).await;
+        let _ = client
+            .set_business_account_profile_photo("x", photo())
+            .upload(file())
+            .await;
+    }
+    for value in [&picture, &video] {
+        let story = || story(value.clone());
+        let _ = client.post_story("x", story(), 21_600).upload(file()).await;
+        let _ = client.edit_story("x", 1, story()).upload(file()).await;
+    }
 
-    let request = mock::only_request(&server).await;
-    let content_type = request
-        .headers
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    assert!(
-        content_type.starts_with("multipart/form-data"),
-        "a profile photo must go out as multipart, got `{content_type}`"
-    );
+    let expected = [
+        ("setMyProfilePhoto", "photo", "photo", &still),
+        ("setBusinessAccountProfilePhoto", "photo", "photo", &still),
+        ("setMyProfilePhoto", "photo", "animation", &animated),
+        (
+            "setBusinessAccountProfilePhoto",
+            "photo",
+            "animation",
+            &animated,
+        ),
+        ("postStory", "content", "photo", &picture),
+        ("editStory", "content", "photo", &picture),
+        ("postStory", "content", "video", &video),
+        ("editStory", "content", "video", &video),
+    ];
+    let requests = mock::requests(&server).await;
+    assert_eq!(requests.len(), expected.len());
+    for (request, (method, field, reference, described)) in requests.iter().zip(expected) {
+        assert_eq!(mock::api_method_of(request), method);
+        mock::assert_multipart_file(request, field, "new.bin", "new content");
 
-    let fields = mock::multipart_field_names(&request);
-    assert!(
-        fields.iter().any(|f| f == "photo"),
-        "the photo descriptor never reached the form: {fields:?}"
-    );
+        let mut described = described.clone();
+        described[reference] = json!(format!("attach://{field}"));
+        let text = mock::multipart_text(request, field).expect("the description is text");
+        let sent: Value = serde_json::from_str(&text).expect("the description is JSON");
+        assert_eq!(sent, described, "{method}");
+    }
 }
 
 /// A sticker set thumbnail sent as bytes takes the multipart path.

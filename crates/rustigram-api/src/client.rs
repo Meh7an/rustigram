@@ -26,6 +26,7 @@ use crate::methods::stickers::*;
 use crate::methods::stories::*;
 use crate::methods::updates::*;
 use crate::methods::verification::*;
+use crate::multipart::{check_attachments, form_with_files, Attachments};
 
 // ─── Wire-format API response ─────────────────────────────────────────────────
 
@@ -393,6 +394,37 @@ impl BotClient {
         }
 
         unreachable!()
+    }
+
+    /// Calls a method whose media can refer to files uploaded with it.
+    ///
+    /// Without files the request is JSON, which is retried on flood control. A
+    /// form is not: see [`post_multipart`](BotClient::post_multipart).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Serialization`], before anything is sent, if the files and the
+    /// references in `media` do not match. Otherwise as `post_json` and
+    /// `post_multipart`.
+    pub(crate) async fn post_with_attachments<P, M, R>(
+        &self,
+        method: &str,
+        params: &P,
+        media: &M,
+        files: Attachments,
+    ) -> Result<R>
+    where
+        P: Serialize,
+        M: Serialize,
+        R: DeserializeOwned,
+    {
+        check_attachments(media, &files)?;
+        if files.is_empty() {
+            self.post_json(method, params).await
+        } else {
+            let form = form_with_files(params, files)?;
+            self.post_multipart(method, form).await
+        }
     }
 
     /// Sends a multipart/form-data POST request to a Bot API method and deserialises the result.

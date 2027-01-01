@@ -372,7 +372,25 @@ pub struct SetBusinessAccountProfilePhoto {
 ///
 /// Referenced from inside the photo object as `attach://photo`. The reference
 /// and the part must agree, which is why nothing spells it twice.
-const PHOTO_ATTACHMENT: &str = "photo";
+pub(crate) const PHOTO_ATTACHMENT: &str = "photo";
+
+/// Points a profile photo at an upload rather than at a file that already exists.
+///
+/// Shared with `setMyProfilePhoto`.
+pub(crate) fn attach_profile_photo(photo: InputProfilePhoto) -> InputProfilePhoto {
+    let reference = format!("attach://{PHOTO_ATTACHMENT}");
+    match photo {
+        InputProfilePhoto::Static(_) => {
+            InputProfilePhoto::Static(InputProfilePhotoStatic { photo: reference })
+        }
+        InputProfilePhoto::Animated(animated) => {
+            InputProfilePhoto::Animated(InputProfilePhotoAnimated {
+                animation: reference,
+                ..animated
+            })
+        }
+    }
+}
 
 impl SetBusinessAccountProfilePhoto {
     pub(crate) fn new(
@@ -400,23 +418,7 @@ impl SetBusinessAccountProfilePhoto {
     /// disagree.
     #[must_use]
     pub fn upload(mut self, file: InputFile) -> Self {
-        let reference = format!("attach://{PHOTO_ATTACHMENT}");
-        self.params.photo = match std::mem::replace(
-            &mut self.params.photo,
-            InputProfilePhoto::Static(InputProfilePhotoStatic {
-                photo: String::new(),
-            }),
-        ) {
-            InputProfilePhoto::Static(_) => {
-                InputProfilePhoto::Static(InputProfilePhotoStatic { photo: reference })
-            }
-            InputProfilePhoto::Animated(animated) => {
-                InputProfilePhoto::Animated(InputProfilePhotoAnimated {
-                    animation: reference,
-                    ..animated
-                })
-            }
-        };
+        self.params.photo = attach_profile_photo(self.params.photo);
         self.upload = Some(file);
         self
     }

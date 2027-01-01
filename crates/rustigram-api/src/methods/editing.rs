@@ -12,7 +12,7 @@ use rustigram_types::user::ChatId;
 
 use crate::client::BotClient;
 use crate::error::Result;
-use crate::multipart::{check_attachments, form_with_files, Attachments};
+use crate::multipart::Attachments;
 
 // ─── Helper macro ─────────────────────────────────────────────────────────────
 
@@ -300,7 +300,6 @@ struct EditMessageMediaParams {
     #[serde(flatten)]
     target: EditTarget,
     /// The new media content.
-    /// Pass the result of `serde_json::to_value(&your_input_media)`.
     media: InputMedia,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
@@ -312,9 +311,12 @@ struct EditMessageMediaParams {
 ///
 /// Edits the media content of a message (animation, audio, document, photo, or video).
 ///
+/// The media can be a `file_id`, an HTTP URL, or a new file added with
+/// [`attach`](Self::attach).
 pub struct EditMessageMedia {
     client: BotClient,
     params: EditMessageMediaParams,
+    attachments: Attachments,
 }
 
 impl EditMessageMedia {
@@ -335,6 +337,7 @@ impl EditMessageMedia {
                 business_connection_id: None,
                 reply_markup: None,
             },
+            attachments: Attachments::new(),
         }
     }
     pub(crate) fn inline(
@@ -352,6 +355,7 @@ impl EditMessageMedia {
                 business_connection_id: None,
                 reply_markup: None,
             },
+            attachments: Attachments::new(),
         }
     }
     /// Business connection ID for editing a message sent on behalf of a business account.
@@ -364,9 +368,33 @@ impl EditMessageMedia {
         self.params.reply_markup = Some(m);
         self
     }
+    /// Uploads a new file, which the media refers to as `attach://<name>`.
+    ///
+    /// Works as [`EditEphemeralMessageMedia::attach`], which has an example. Not
+    /// for inline messages: Telegram takes only a `file_id` or a URL there.
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
+    }
 }
 
-impl_into_future!(EditMessageMedia, Message, "editMessageMedia");
+impl IntoFuture for EditMessageMedia {
+    type Output = Result<Message>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "editMessageMedia",
+                    &self.params,
+                    &self.params.media,
+                    self.attachments,
+                )
+                .await
+        })
+    }
+}
 
 // ─── editMessageReplyMarkup ───────────────────────────────────────────────────
 
@@ -710,17 +738,14 @@ impl IntoFuture for EditEphemeralMessageMedia {
 
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move {
-            check_attachments(&self.params.media, &self.attachments)?;
-            if self.attachments.is_empty() {
-                self.client
-                    .post_json("editEphemeralMessageMedia", &self.params)
-                    .await
-            } else {
-                let form = form_with_files(&self.params, self.attachments)?;
-                self.client
-                    .post_multipart("editEphemeralMessageMedia", form)
-                    .await
-            }
+            self.client
+                .post_with_attachments(
+                    "editEphemeralMessageMedia",
+                    &self.params,
+                    &self.params.media,
+                    self.attachments,
+                )
+                .await
         })
     }
 }

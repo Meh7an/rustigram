@@ -288,8 +288,9 @@ pub struct PassportFile {
 
 // ─── InputMedia ───────────────────────────────────────────────────────────────
 //
-// Used by `sendMediaGroup` and `editMessageMedia`. The `media` field accepts a
-// `file_id`, HTTP URL, or `"attach://<n>"` for a multipart attachment.
+// Used by `sendMediaGroup` and the methods that edit media. The `media` field
+// accepts a `file_id`, HTTP URL, or `"attach://<n>"` for a file added to the
+// request with `.attach("<n>", file)`.
 
 /// A photo to include in a media group or replace an existing media message.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -534,9 +535,8 @@ pub struct InputMediaSticker {
 
 /// The media content of a message to be sent or edited.
 ///
-/// Serialise with `serde_json::to_value(&media)` to pass to `sendMediaGroup`
-/// or `editMessageMedia` until the API methods are updated to accept this type
-/// directly.
+/// To upload a new file, refer to it as `attach://<name>` and add it to the
+/// request with `.attach("<name>", file)`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InputMedia {
@@ -607,8 +607,8 @@ pub struct InputPaidMediaLivePhoto {
 
 /// Paid media to send via `sendPaidMedia`.
 ///
-/// Serialise with `serde_json::to_value(&media)` to pass to `sendPaidMedia`
-/// until the method is updated to accept this type directly.
+/// To upload a new file, refer to it as `attach://<name>` and add it to the
+/// request with `.attach("<name>", file)`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InputPaidMedia {

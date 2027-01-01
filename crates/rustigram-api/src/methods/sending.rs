@@ -16,6 +16,7 @@ use rustigram_types::user::ChatId;
 
 use crate::client::BotClient;
 use crate::error::Result;
+use crate::multipart::Attachments;
 
 // ─── Helper macro ────────────────────────────────────────────────────────────
 
@@ -2554,7 +2555,6 @@ impl_into_future!(SendVenue, Message, "sendVenue");
 struct SendMediaGroupParams {
     chat_id: ChatId,
     /// Array of `InputMedia` objects (photo, video, audio, or document).
-    /// Pass the result of `serde_json::to_value(&your_input_media_vec)`.
     media: Vec<InputMedia>,
     #[serde(skip_serializing_if = "Option::is_none")]
     message_thread_id: Option<i64>,
@@ -2578,9 +2578,12 @@ struct SendMediaGroupParams {
 ///
 /// Sends a group of photos, videos, documents, or audios as an album (2–10 items).
 ///
+/// Each item can be a `file_id`, an HTTP URL, or a new file added with
+/// [`attach`](Self::attach).
 pub struct SendMediaGroup {
     client: BotClient,
     params: SendMediaGroupParams,
+    attachments: Attachments,
 }
 
 impl SendMediaGroup {
@@ -2603,7 +2606,50 @@ impl SendMediaGroup {
                 allow_paid_broadcast: None,
                 message_effect_id: None,
             },
+            attachments: Attachments::new(),
         }
+    }
+    /// Uploads a new file, which an item refers to as `attach://<name>`.
+    ///
+    /// Call it once for each file, with a different name each time. An item can
+    /// also refer to a new thumbnail, cover or still photo. The file must be
+    /// [`InputFile::Bytes`]. A `file_id` or URL goes into the item itself.
+    ///
+    /// If a reference has no file, or a file has no reference, the call fails
+    /// with [`Error::Serialization`](crate::Error::Serialization) and sends
+    /// nothing.
+    ///
+    /// ```rust,no_run
+    /// # async fn send(client: rustigram_api::BotClient, chat_id: i64) -> rustigram_api::Result<()> {
+    /// use rustigram_types::file::{InputFile, InputMedia, InputMediaPhoto};
+    ///
+    /// let photo = |media: &str| {
+    ///     InputMedia::Photo(InputMediaPhoto {
+    ///         media: media.into(),
+    ///         caption: None,
+    ///         parse_mode: None,
+    ///         caption_entities: None,
+    ///         show_caption_above_media: None,
+    ///         has_spoiler: None,
+    ///     })
+    /// };
+    /// let jpeg = |path: &str| InputFile::Bytes {
+    ///     filename: path.into(),
+    ///     data: std::fs::read(path).expect("the photo exists"),
+    ///     mime_type: "image/jpeg".into(),
+    /// };
+    ///
+    /// client
+    ///     .send_media_group(chat_id, vec![photo("attach://first"), photo("attach://second")])
+    ///     .attach("first", jpeg("first.jpg"))
+    ///     .attach("second", jpeg("second.jpg"))
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
     }
     /// Forum topic thread ID.
     pub fn message_thread_id(mut self, id: i64) -> Self {
@@ -2647,7 +2693,23 @@ impl SendMediaGroup {
     }
 }
 
-impl_into_future!(SendMediaGroup, Vec<Message>, "sendMediaGroup");
+impl IntoFuture for SendMediaGroup {
+    type Output = Result<Vec<Message>>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "sendMediaGroup",
+                    &self.params,
+                    &self.params.media,
+                    self.attachments,
+                )
+                .await
+        })
+    }
+}
 
 // ─── sendPaidMedia ────────────────────────────────────────────────────────────
 
@@ -2656,7 +2718,6 @@ struct SendPaidMediaParams {
     chat_id: ChatId,
     star_count: u32,
     /// Array of `InputPaidMedia` objects (photo or video).
-    /// Pass the result of `serde_json::to_value(&your_paid_media_vec)`.
     media: Vec<InputPaidMedia>,
     #[serde(skip_serializing_if = "Option::is_none")]
     business_connection_id: Option<String>,
@@ -2692,9 +2753,12 @@ struct SendPaidMediaParams {
 ///
 /// Sends paid media that users must pay Telegram Stars to view (up to 10 items).
 ///
+/// Each item can be a `file_id`, an HTTP URL, or a new file added with
+/// [`attach`](Self::attach).
 pub struct SendPaidMedia {
     client: BotClient,
     params: SendPaidMediaParams,
+    attachments: Attachments,
 }
 
 impl SendPaidMedia {
@@ -2725,7 +2789,15 @@ impl SendPaidMedia {
                 message_thread_id: None,
                 suggested_post_parameters: None,
             },
+            attachments: Attachments::new(),
         }
+    }
+    /// Uploads a new file, which an item refers to as `attach://<name>`.
+    ///
+    /// Works as [`SendMediaGroup::attach`], which has an example.
+    pub fn attach(mut self, name: impl Into<String>, file: InputFile) -> Self {
+        self.attachments.insert(name.into(), file);
+        self
     }
     /// Business connection ID for sending on behalf of a business account.
     pub fn business_connection_id(mut self, id: impl Into<String>) -> Self {
@@ -2799,7 +2871,23 @@ impl SendPaidMedia {
     }
 }
 
-impl_into_future!(SendPaidMedia, Message, "sendPaidMedia");
+impl IntoFuture for SendPaidMedia {
+    type Output = Result<Message>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.client
+                .post_with_attachments(
+                    "sendPaidMedia",
+                    &self.params,
+                    &self.params.media,
+                    self.attachments,
+                )
+                .await
+        })
+    }
+}
 
 // ─── sendGame ─────────────────────────────────────────────────────────────────
 

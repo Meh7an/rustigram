@@ -1,8 +1,8 @@
-use rustigram_types::file::InputProfilePhoto;
+use rustigram_types::file::{InputFile, InputProfilePhoto};
 
 use crate::client::BotClient;
 use crate::error::Result;
-use reqwest::multipart::{Form, Part};
+use crate::methods::business::{attach_profile_photo, PHOTO_ATTACHMENT};
 use rustigram_types::keyboard::MenuButton;
 use rustigram_types::user::{
     BotCommand, BotCommandScope, BotDescription, BotName, BotShortDescription,
@@ -562,18 +562,41 @@ impl IntoFuture for Close {
 
 // ─── setMyProfilePhoto ────────────────────────────────────────────────────────
 
+#[derive(Serialize)]
+struct SetMyProfilePhotoParams {
+    photo: InputProfilePhoto,
+}
+
 /// Builder for the [`setMyProfilePhoto`](https://core.telegram.org/bots/api#setmyprofilephoto) method (Bot API 9.4).
 ///
-/// Changes the profile photo of the bot. The photo must be uploaded via
-/// multipart/form-data as an `InputProfilePhoto`.
+/// Changes the profile photo of the bot. The photo has to be a new file, added
+/// with [`upload`](Self::upload).
 pub struct SetMyProfilePhoto {
     client: BotClient,
-    photo: InputProfilePhoto,
+    params: SetMyProfilePhotoParams,
+    upload: Option<InputFile>,
 }
 
 impl SetMyProfilePhoto {
     pub(crate) fn new(client: BotClient, photo: InputProfilePhoto) -> Self {
-        Self { client, photo }
+        Self {
+            client,
+            params: SetMyProfilePhotoParams { photo },
+            upload: None,
+        }
+    }
+
+    /// The photo's own bytes.
+    ///
+    /// Profile photos cannot be reused, so Telegram refuses a `file_id` or an
+    /// HTTP URL. The [`InputProfilePhoto`] given to the constructor says whether
+    /// the photo is static or animated, and its reference is rewritten to point
+    /// at this upload.
+    #[must_use]
+    pub fn upload(mut self, file: InputFile) -> Self {
+        self.params.photo = attach_profile_photo(self.params.photo);
+        self.upload = Some(file);
+        self
     }
 }
 
@@ -583,13 +606,18 @@ impl IntoFuture for SetMyProfilePhoto {
 
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move {
-            let photo =
-                serde_json::to_string(&self.photo).map_err(crate::error::Error::Serialization)?;
-            let part = Part::text(photo)
-                .mime_str("application/json")
-                .map_err(crate::error::Error::decode)?;
-            let form = Form::new().part("photo", part);
-            self.client.post_multipart("setMyProfilePhoto", form).await
+            match self.upload {
+                Some(file) => {
+                    let form =
+                        crate::multipart::form_with_file(&self.params, PHOTO_ATTACHMENT, file)?;
+                    self.client.post_multipart("setMyProfilePhoto", form).await
+                }
+                None => {
+                    self.client
+                        .post_json("setMyProfilePhoto", &self.params)
+                        .await
+                }
+            }
         })
     }
 }

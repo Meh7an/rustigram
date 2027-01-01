@@ -228,6 +228,28 @@ pub fn multipart_text(request: &Request, field: &str) -> Option<String> {
     Some(text.to_owned())
 }
 
+/// The filename and content of one file in a captured `multipart/form-data` body,
+/// by the name it was sent under.
+///
+/// For files whose content is text, such as [`fixtures::file`] makes.
+pub fn multipart_file(request: &Request, name: &str) -> Option<(String, String)> {
+    let body = String::from_utf8_lossy(&request.body);
+    let (_, part) = body.split_once(&format!("; name=\"{name}\"; filename=\""))?;
+    let (filename, rest) = part.split_once('"')?;
+    let (_, content) = rest.split_once("\r\n\r\n")?;
+    let (content, _) = content.split_once("\r\n--")?;
+    Some((filename.to_owned(), content.to_owned()))
+}
+
+/// Asserts a multipart request carries this file under this name.
+pub fn assert_multipart_file(request: &Request, name: &str, filename: &str, content: &str) {
+    assert_eq!(
+        multipart_file(request, name),
+        Some((filename.to_owned(), content.to_owned())),
+        "the file sent as `{name}`"
+    );
+}
+
 /// Asserts a multipart request carries exactly these field names.
 pub fn assert_multipart_fields(request: &Request, expected: &[&str]) {
     let actual = multipart_field_names(request);
