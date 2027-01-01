@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.14.0...rustigram-v0.15.0) - 2027-01-02
+
+See the [`rustigram` changelog](https://github.com/meh7an/rustigram/blob/main/crates/rustigram/CHANGELOG.md)
+for the full notes, including the breaking changes and how to migrate.
+
 ## [0.14.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.13.0...rustigram-v0.14.0) - 2026-12-31
 
 See the [`rustigram` changelog](https://github.com/meh7an/rustigram/blob/main/crates/rustigram/CHANGELOG.md)

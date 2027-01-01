@@ -10,11 +10,9 @@
 
 A comprehensive, async-first Rust framework for the [Telegram Bot API](https://core.telegram.org/bots/api).
 
-> **Note:** this README describes 0.15.0, which is on `main` and not released yet. The latest release is 0.14.0, for Bot API 10.2. See [its README](https://github.com/Meh7an/rustigram/blob/rustigram-v0.14.0/README.md) if you use it.
-
 ```toml
 [dependencies]
-rustigram = "0.14.0"
+rustigram = "0.15.0"
 tokio     = { version = "1", features = ["full"] }
 ```
 
