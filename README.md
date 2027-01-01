@@ -378,6 +378,8 @@ The other helpers are for one kind of update. For any other, they return `None`,
 
 In a chat of a connected business account, `ctx.reply` writes to the customer on behalf of that account. It returns `None` for what the account itself sent, whether its owner typed the message or a bot did.
 
+`ctx.reply` also returns `None` for a guest message. Answer that with `answer_guest_query` and the `guest_query_id` of the message.
+
 Handlers can also be closures:
 
 ```rust

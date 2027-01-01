@@ -492,9 +492,9 @@ fn every_update_kind() -> Vec<(&'static str, Box<UpdateKind>)> {
 
 /// `Context` reads the same message out of every kind that carries one.
 ///
-/// Six update kinds wrap a `Message`, and a bot written against `ctx.text()`
+/// Seven update kinds wrap a `Message`, and a bot written against `ctx.text()`
 /// expects it to work for all of them. Reading only `UpdateKind::Message` would
-/// make a bot silently blind to channel posts and business messages.
+/// make a bot silently blind to channel posts, business and guest messages.
 #[tokio::test]
 async fn context_reads_a_message_from_every_kind_that_carries_one() {
     let carriers: Vec<(&str, UpdateKind)> = vec![
@@ -513,6 +513,7 @@ async fn context_reads_a_message_from_every_kind_that_carries_one() {
             "EditedBusinessMessage",
             UpdateKind::EditedBusinessMessage(message("hi")),
         ),
+        ("GuestMessage", UpdateKind::GuestMessage(message("hi"))),
     ];
 
     let mut blind = Vec::new();
@@ -585,6 +586,9 @@ fn context_names_the_chat_and_user_of_every_kind() {
 /// A catch-all handler that replies to whatever arrives would otherwise post in
 /// a group each time someone joins, reacts or boosts it. A new kind with a chat
 /// fails this test until someone decides which of the two it is.
+///
+/// A guest message is something to reply to, but not with `ctx.reply`. Its chat ID
+/// can be that of another chat the bot is in, where the reply would end up.
 #[test]
 fn a_change_in_a_chat_gets_no_reply() {
     let mut replied = Vec::new();
@@ -615,7 +619,6 @@ fn a_change_in_a_chat_gets_no_reply() {
             "BusinessMessage",
             "EditedBusinessMessage",
             "CallbackQuery",
-            "GuestMessage",
             "StoppedMessageGeneration",
             "WidgetQuery",
         ]
@@ -631,8 +634,31 @@ fn a_change_in_a_chat_gets_no_reply() {
             "ChatBoost",
             "RemovedChatBoost",
             "DeletedBusinessMessages",
+            "GuestMessage",
         ]
     );
+}
+
+/// A command in a guest message reaches the handler of that command.
+///
+/// `filters::message()` leaves guest messages out, so a catch-all for the chats the
+/// bot is in does not take them.
+#[tokio::test]
+async fn a_guest_message_is_routed_by_what_it_says() {
+    let mut update = command_update("start");
+    if let UpdateKind::Message(msg) = update.kind {
+        update.kind = UpdateKind::GuestMessage(msg);
+    }
+
+    let (tx, mut rx) = reports();
+    Dispatcher::builder(client())
+        .on(filters::message(), reporting(&tx, "message"))
+        .on(filters::command("start"), reporting(&tx, "command"))
+        .fallback(reporting(&tx, "fallback"))
+        .build()
+        .dispatch(update)
+        .await;
+    assert_eq!(next_report(&mut rx).await, "command");
 }
 
 /// A group chat is reported as one, so `Filter::group` has something to read.

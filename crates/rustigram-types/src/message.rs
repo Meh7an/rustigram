@@ -507,8 +507,8 @@ pub struct Message {
     /// The unique identifier for the guest query.
     ///
     /// Use with [`answerGuestQuery`](https://core.telegram.org/bots/api#answerguestquery) to send a
-    /// response. If non-empty, the message belongs to a chat of the corresponding business account
-    /// independent from any potential bot chat sharing the same identifier.
+    /// response. If non-empty, the message belongs to the chat where the guest bot was summoned,
+    /// which may not be the same as another chat of the bot with the same identifier.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guest_query_id: Option<String>,
 }

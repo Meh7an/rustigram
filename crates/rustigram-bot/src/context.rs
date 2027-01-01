@@ -79,7 +79,8 @@ impl Context {
     }
 
     /// Returns the [`Message`] from a message, edited message, channel post,
-    /// or callback query update. Returns `None` for all other update types.
+    /// business message, guest message or callback query update. Returns `None` for
+    /// all other update types.
     #[must_use]
     pub fn message(&self) -> Option<&Message> {
         match &self.update.kind {
@@ -88,7 +89,8 @@ impl Context {
             | UpdateKind::ChannelPost(m)
             | UpdateKind::EditedChannelPost(m)
             | UpdateKind::BusinessMessage(m)
-            | UpdateKind::EditedBusinessMessage(m) => Some(m),
+            | UpdateKind::EditedBusinessMessage(m)
+            | UpdateKind::GuestMessage(m) => Some(m),
             UpdateKind::CallbackQuery(q) => q.message.as_ref(),
             _ => None,
         }
@@ -107,6 +109,9 @@ impl Context {
     ///
     /// Also `None` for a query from a widget in an inline message, and for every
     /// [`SharedWidgetQuery`].
+    ///
+    /// For a guest message this is the chat the bot was called from. Another chat that
+    /// the bot is in can have the same ID, so do not send anything to it.
     #[must_use]
     pub fn chat_id(&self) -> Option<ChatId> {
         self.update.chat_id().map(ChatId::Id)
@@ -292,8 +297,15 @@ impl Context {
     /// Also `None` for a business message that the account itself sent, whether its
     /// owner typed it or a bot did. Telegram sends the bot what the owner types too, and
     /// such a handler would answer that in front of the customer.
+    ///
+    /// And `None` for a guest message, because the reply could end up in another chat
+    /// with the same ID. Pass its [`guest_query_id`](Message::guest_query_id) to
+    /// [`BotClient::answer_guest_query`] instead.
     pub fn reply(&self, text: impl Into<String>) -> Option<SendMessage> {
-        if self.only_reports_a_change() || self.is_sent_by_the_business_account() {
+        if self.only_reports_a_change()
+            || self.is_sent_by_the_business_account()
+            || matches!(self.update.kind, UpdateKind::GuestMessage(_))
+        {
             return None;
         }
         let chat_id = self.chat_id()?;
