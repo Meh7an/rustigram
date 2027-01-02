@@ -278,8 +278,9 @@ still works, with a deprecation warning.
 ### Added
 
 **Widgets** (Bot API 10.4). A message can contain a small HTML page that asks your bot
-for data. In production, Telegram allows them only in private chats for now. The
-`widget_counter` example is a complete bot.
+for data. In production, Telegram allows them only in private chats for now, and it refused
+them for both bots we tried, with `INPUT_MEDIA_WIDGET_NOT_ALLOWED`. On the test server they
+work. The `widget_counter` example is a complete bot.
 
 ```rust
 client.send_widget(chat_id, html).caption("A counter").allow_queries(true).await?;
@@ -465,10 +466,12 @@ exist.
 
 - **This release supports Bot API 10.5.** The number in brackets after a feature is the
   version that added it, which matters if you run a local Bot API server.
-- **Most of what is new has only been tested against a mock server**, built from
-  Telegram's documentation. Sending ephemeral messages has been tested on Telegram itself.
-  If something does not work, please
-  [open an issue](https://github.com/meh7an/rustigram/issues).
+- **These have been tested on Telegram itself:** sending ephemeral messages, new files in
+  rich messages, `ctx.reply` to a customer of a business account, reading a wallet card,
+  and, on the test server, widgets.
+- **The rest of what is new has only been tested against a mock server**, built from
+  Telegram's documentation. That includes guest messages and share themes. If something
+  does not work, please [open an issue](https://github.com/meh7an/rustigram/issues).
 - There are no new dependencies, and the minimum Rust version is still 1.75.
 
 ## [0.14.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.13.0...rustigram-v0.14.0) - 2026-12-31
