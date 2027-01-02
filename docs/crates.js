@@ -1,0 +1,2 @@
+window.ALL_CRATES = [{"c":"rustigram"},{"c":"rustigram_api"},{"c":"rustigram_bot"},{"c":"rustigram_macros"},{"c":"rustigram_miniapp"},{"c":"rustigram_types"}];
+//{"start":21,"fragment_lengths":[17,22,22,25,26,24]}

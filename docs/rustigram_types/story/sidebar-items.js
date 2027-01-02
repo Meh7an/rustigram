@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["InputStoryContent","StoryAreaType"],"struct":["AreaPosition","InputStoryContentPhoto","InputStoryContentVideo","LocationAddress","Story","StoryArea"],"type":["StoryAreaPosition"]};

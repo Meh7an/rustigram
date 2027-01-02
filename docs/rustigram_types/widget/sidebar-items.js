@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["WidgetQueryType"],"struct":["InputSharedWidgetMessageContent","InputWidgetMessageContent","SharedWidgetQuery","Widget","WidgetQuery","WidgetQueryTypeData","WidgetQueryTypeSentTransaction","WidgetQueryTypeSignData","WidgetQueryWallet"]};

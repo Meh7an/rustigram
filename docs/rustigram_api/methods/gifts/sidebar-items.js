@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"struct":["ConvertGiftToStars","DeleteBusinessAccountGift","GetAvailableGifts","GetBusinessAccountGifts","GetChatGifts","GetUniqueGift","GetUserGifts","GiftPremiumSubscription","SendGift","TransferGift","UpgradeGift"]};

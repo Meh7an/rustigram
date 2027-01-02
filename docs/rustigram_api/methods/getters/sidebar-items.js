@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"struct":["GetChat","GetChatAdministrators","GetChatMember","GetChatMemberCount","GetChatShareThemeBackdrops","GetFile","GetMe","GetUserPersonalChatMessages","GetUserProfileAudios","GetUserProfilePhotos"]};

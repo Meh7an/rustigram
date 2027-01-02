@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ChatShareTheme","EmojiType"],"struct":["ChatShareThemeBackdrop","ChatShareThemeBackdrops","ChatShareThemeEmoji","ChatShareThemeUniqueGift","EmojiTypeCustomEmoji","EmojiTypeEmoji"]};

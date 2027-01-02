@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"struct":["AnswerWidgetQuery","EditMessageWidgetData","EditSharedWidgetData","SendSharedWidget","SendWidget"]};
