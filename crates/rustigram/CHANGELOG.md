@@ -30,6 +30,21 @@ instead. Only do that if your handler checks `auth_date` itself.
 `validate_hmac` and `validate_ed25519` still only check the age if you set
 `max_age_secs`.
 
+**`TmaInitData` needs the real bot token.** It now always checks the `hash` field,
+which is made with the token. Before, it checked the `signature` field when there was
+one, and that only takes the bot ID. **Your code still compiles, so check what you give
+to `BotTokenLayer`:** with a made-up or revoked token, every request now gets a `401`.
+A service that does not have the token can call `validate_ed25519` itself.
+
+When the check fails, the error is now `InvalidHmac`, never `InvalidSignature`.
+
+### Fixed
+
+**`TmaInitData` accepts `initData` from Telegram's test environment.** Before, a Mini
+App opened there got a `401`, because the extractor only knew the production key for the
+`signature` field. Give `BotTokenLayer` the token of your test bot. There is nothing
+else to set.
+
 ## [0.15.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.14.0...rustigram-v0.15.0) - 2027-01-02
 
 Supports Bot API 10.5, up from 10.2: widgets, bot settings, buttons and files in

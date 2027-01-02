@@ -30,7 +30,8 @@ pub enum MiniAppError {
     InvalidHmac,
 
     /// The Ed25519 signature did not verify against Telegram's published
-    /// public key for the selected environment.
+    /// public key for the selected environment. Only [`crate::validate_ed25519`]
+    /// returns this. The extractor checks the hash instead.
     #[error("invalid Ed25519 signature")]
     InvalidSignature,
 

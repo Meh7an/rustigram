@@ -61,7 +61,7 @@ pub fn validate_ed25519(
 /// [`validate_ed25519`] with the public key as an argument.
 ///
 /// Only Telegram can sign for the built-in keys, so tests bring their own.
-pub(crate) fn validate_with_key(
+fn validate_with_key(
     init_data: &str,
     bot_id: i64,
     verifying_key: &VerifyingKey,

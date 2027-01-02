@@ -56,6 +56,10 @@ The extractor reads initData from the `X-Tma-Init-Data` header, falling back to
 `Authorization: tma <data>`. It returns `401 Unauthorized` on auth failure and
 `400 Bad Request` on malformed input.
 
+It checks the `hash` field with the bot token. That also works for a Mini App opened
+in Telegram's test environment: give `BotTokenLayer` the token of your test bot, and
+there is nothing else to set.
+
 ### Age limit
 
 The extractor refuses initData older than 24 hours with `401 Unauthorized`, so a
@@ -102,6 +106,9 @@ let data = validate_ed25519(
 
 println!("user id: {}", data.user.unwrap().id);
 ```
+
+`validate_ed25519` uses Telegram's production key by default. For initData from the
+test environment, set `env: TelegramEnv::Test` in `Ed25519ValidateOpts`.
 
 ### Rust gateway + SolidStart BFF
 
@@ -172,7 +179,7 @@ All functions return `rustigram_miniapp::Result<T>`. The error type implements
 | Variant             | HTTP status | Cause                                   |
 | ------------------- | ----------- | --------------------------------------- |
 | `InvalidHmac`       | 401         | Hash mismatch or wrong bot token        |
-| `InvalidSignature`  | 401         | Ed25519 signature did not verify        |
+| `InvalidSignature`  | 401         | `validate_ed25519`: wrong signature     |
 | `Expired`           | 401         | `auth_date` older than the age limit    |
 | `MalformedInitData` | 400         | Missing required field or invalid JSON  |
 | `MissingBotToken`   | 500         | `BotTokenLayer` not added to the router |
