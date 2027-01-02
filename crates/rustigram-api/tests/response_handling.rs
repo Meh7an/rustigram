@@ -17,7 +17,9 @@ mod mock;
 use rustigram_api::error::Error;
 use rustigram_api::{BotClient, ClientConfig};
 use serde_json::json;
-use wiremock::MockServer;
+use std::time::Duration;
+use wiremock::matchers::any;
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 /// A minimal `Message`, enough for `sendMessage` to decode.
 fn message() -> serde_json::Value {
@@ -412,6 +414,59 @@ async fn a_byte_upload_is_not_retried_on_flood_control() {
         "the multipart path does not retry, so exactly one request should have \
          been sent despite max_retries(5)"
     );
+}
+
+// ─── The timeout ─────────────────────────────────────────────────────────────
+
+/// A client that gives up after `timeout`, and a server that answers each call
+/// with `result` after `delay`.
+async fn slow_server(
+    timeout: Duration,
+    delay: Duration,
+    result: serde_json::Value,
+) -> (MockServer, BotClient) {
+    let server = MockServer::start().await;
+    let answer = ResponseTemplate::new(200)
+        .set_body_json(json!({ "ok": true, "result": result }))
+        .set_delay(delay);
+    Mock::given(any()).respond_with(answer).mount(&server).await;
+    let config = ClientConfig::new(mock::TOKEN)
+        .expect("the test token is well-formed")
+        .api_base_url(server.uri())
+        .timeout(timeout);
+    let client = BotClient::new(config).expect("client builds");
+    (server, client)
+}
+
+/// `getUpdates` gets the client timeout on top of the wait it asks for.
+///
+/// Telegram answers a poll without updates when that wait is over, so a timeout
+/// of the same length ends every quiet poll just before its answer.
+#[tokio::test]
+async fn a_long_poll_outlasts_the_client_timeout() {
+    let (timeout, wait) = (Duration::from_secs(1), Duration::from_secs(2));
+    let (_server, client) = slow_server(timeout, wait, json!([])).await;
+
+    let updates = client.get_updates().timeout(2).await;
+
+    assert!(updates.expect("the poll is answered").is_empty());
+}
+
+/// A poll that is never answered still ends, and so does any other call.
+#[tokio::test]
+async fn the_client_timeout_still_ends_a_call() {
+    let timeout = Duration::from_millis(100);
+    let (_server, client) = slow_server(timeout, Duration::from_secs(30), json!([])).await;
+
+    let poll = client.get_updates().timeout(1).await.unwrap_err();
+    let other = client.get_me().await.unwrap_err();
+
+    for error in [poll, other] {
+        assert!(
+            matches!(&error, Error::Http(e) if e.is_timeout()),
+            "expected a timeout, got {error:?}"
+        );
+    }
 }
 
 // ─── The error predicates ────────────────────────────────────────────────────

@@ -421,6 +421,12 @@ client.send_message(chat_id, "Choose").reply_markup(markup).await?;
 
 ### Fixed
 
+**A quiet polling bot no longer logs a network error every 33 seconds.** With default
+settings, every long poll without updates timed out just before Telegram answered, and the
+bot then paused for 3 seconds. No updates were lost. The timeout of `ClientConfig` now starts
+after the time that `getUpdates` asks Telegram to wait, so a lost connection is noticed after
+60 seconds instead of 30. `client.get_updates().timeout(..)` had the same problem.
+
 **`send_media_group`, `send_paid_media` and `edit_message_media` can upload files.** They
 accepted `attach://` names but had no way to send the file.
 

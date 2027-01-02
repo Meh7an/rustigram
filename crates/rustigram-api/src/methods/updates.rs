@@ -76,7 +76,12 @@ impl IntoFuture for GetUpdates {
     type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
 
     fn into_future(self) -> Self::IntoFuture {
-        Box::pin(async move { self.client.post_json("getUpdates", &self.params).await })
+        Box::pin(async move {
+            let wait = self.params.timeout.unwrap_or(0);
+            self.client
+                .post_long_poll("getUpdates", &self.params, wait)
+                .await
+        })
     }
 }
 

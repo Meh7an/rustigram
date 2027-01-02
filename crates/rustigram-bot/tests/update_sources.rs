@@ -16,6 +16,7 @@
 mod dispatch_support;
 
 use dispatch_support::{client_for, client_without_retries, reporting, reports};
+use rustigram_api::{BotClient, ClientConfig};
 use rustigram_bot::dispatcher::Dispatcher;
 use rustigram_bot::error::BotError;
 use rustigram_bot::filter::filters;
@@ -94,6 +95,15 @@ async fn script(bodies: Vec<Value>) -> MockServer {
     server
 }
 
+/// A client that gives up on a request after `timeout`.
+fn client_with_timeout(base_url: &str, timeout: Duration) -> BotClient {
+    let config = ClientConfig::new("123456:test-token-for-dispatch-tests")
+        .expect("the test token is well-formed")
+        .api_base_url(base_url.to_owned())
+        .timeout(timeout);
+    BotClient::new(config).expect("client builds")
+}
+
 /// The `offset` each recorded `getUpdates` request carried, `None` if unset.
 async fn offsets(server: &MockServer) -> Vec<Option<i64>> {
     server
@@ -154,6 +164,31 @@ async fn an_empty_batch_does_not_move_the_offset() {
         vec![None, Some(11), Some(11)],
         "an empty batch must leave the offset untouched"
     );
+}
+
+/// A quiet poll ends with Telegram's answer, not with a timeout.
+///
+/// Telegram answers a poll without updates only once the wait it was asked for
+/// is over. By default that is 30 seconds, and so is the client's own timeout,
+/// which therefore has to start after the wait.
+#[tokio::test]
+async fn a_quiet_poll_outlasts_the_client_timeout() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path_regex(r".*/getUpdates$"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(batch(&[]))
+                .set_delay(Duration::from_secs(2)),
+        )
+        .mount(&server)
+        .await;
+    let client = client_with_timeout(&server.uri(), Duration::from_secs(1));
+    let mut poller = LongPoller::new(client).timeout(2);
+
+    let updates = poller.next_batch().await.expect("the poll is answered");
+
+    assert!(updates.is_empty());
 }
 
 /// Out-of-order ids still advance past the last one in the batch.

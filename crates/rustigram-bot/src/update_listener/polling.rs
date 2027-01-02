@@ -67,7 +67,7 @@ impl LongPoller {
 
         let raw: Vec<RawUpdate> = self
             .client
-            .post_json("getUpdates", &params)
+            .post_long_poll("getUpdates", &params, self.timeout)
             .await
             .map_err(BotError::Api)?;
 

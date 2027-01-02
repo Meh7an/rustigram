@@ -203,7 +203,12 @@ fn builders(source: &str) -> Vec<Builder> {
                 .take_while(|c| c.is_alphanumeric() || *c == '_')
                 .collect();
             let body = block_at(source, start);
-            for call in ["post_json(", "post_multipart(", "post_with_attachments("] {
+            for call in [
+                "post_json(",
+                "post_multipart(",
+                "post_with_attachments(",
+                "post_long_poll(",
+            ] {
                 // The method name may be on a line of its own.
                 let method = body
                     .split(call)

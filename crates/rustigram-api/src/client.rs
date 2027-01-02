@@ -162,6 +162,8 @@ impl ClientConfig {
     }
 
     /// Sets a custom timeout for API requests (default 30 seconds).
+    ///
+    /// For `getUpdates` it starts after the wait that the long poll asks for.
     #[must_use]
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
@@ -335,6 +337,34 @@ impl BotClient {
         P: Serialize + ?Sized,
         R: DeserializeOwned,
     {
+        let timeout = self.inner.config.timeout;
+        self.post_json_within(method, params, timeout).await
+    }
+
+    /// Like [`post_json`](BotClient::post_json), for a method that Telegram may
+    /// answer only after `wait_secs`.
+    ///
+    /// The client timeout comes on top of that wait. Without it, a poll without
+    /// updates would end just before its answer, as both are 30 seconds by default.
+    ///
+    /// Public only for `rustigram-bot`, whose poller decodes the updates itself.
+    #[doc(hidden)]
+    pub async fn post_long_poll<P, R>(&self, method: &str, params: &P, wait_secs: u32) -> Result<R>
+    where
+        P: Serialize + ?Sized,
+        R: DeserializeOwned,
+    {
+        let wait = Duration::from_secs(u64::from(wait_secs));
+        let timeout = self.inner.config.timeout.saturating_add(wait);
+        self.post_json_within(method, params, timeout).await
+    }
+
+    /// Sends a JSON request and its retries, each of which can take `timeout`.
+    async fn post_json_within<P, R>(&self, method: &str, params: &P, timeout: Duration) -> Result<R>
+    where
+        P: Serialize + ?Sized,
+        R: DeserializeOwned,
+    {
         let url = self.method_url(method);
         let body = serde_json::to_vec(params).map_err(Error::Serialization)?;
         let max_retries = self.inner.config.max_retries;
@@ -346,6 +376,7 @@ impl BotClient {
                 .inner
                 .http
                 .post(&url)
+                .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .body(body.clone())
                 .send()
