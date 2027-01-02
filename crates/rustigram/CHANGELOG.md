@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.15.0...rustigram-v0.16.0) - 2027-01-02
+
+Changes how `TmaInitData` in `rustigram-miniapp` checks a Mini App login. If you do not
+use that extractor, you can upgrade from 0.15.0 without changing anything.
+
+If you do use it, please upgrade: in 0.15.0 and older, a copied login works forever,
+unless your handler checks its age.
+
 ### Breaking
 
 **`TmaInitData` in `rustigram-miniapp` refuses `initData` older than 24 hours with a
@@ -43,7 +51,7 @@ When the check fails, the error is now `InvalidHmac`, never `InvalidSignature`.
 **`TmaInitData` accepts `initData` from Telegram's test environment.** Before, a Mini
 App opened there got a `401`, because the extractor only knew the production key for the
 `signature` field. Give `BotTokenLayer` the token of your test bot. There is nothing
-else to set.
+else to set. This has been tested with a real login from the test environment.
 
 ## [0.15.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.14.0...rustigram-v0.15.0) - 2027-01-02
 
