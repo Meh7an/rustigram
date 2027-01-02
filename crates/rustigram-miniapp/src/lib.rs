@@ -63,6 +63,13 @@
 //!     )));
 //! ```
 //!
+//! # Security — age of initData
+//!
+//! [`extract::TmaInitData`] refuses initData older than 24 hours, so that a copied
+//! string does not work forever. Add [`extract::InitDataMaxAge`] to the router to
+//! change the limit or to turn it off. [`validate::validate_hmac`] and
+//! [`validate::validate_ed25519`] only check the age if you set `max_age_secs`.
+//!
 //! # Security — Mini App origin restriction (Bot API 10.2)
 //!
 //! Telegram now disallows calling Mini App methods from an origin different
@@ -81,7 +88,8 @@ pub mod error;
 /// Axum extractors and Tower middleware for TMA request handling.
 ///
 /// See [`extract::TmaInitData`] for the main extractor,
-/// [`extract::BotTokenLayer`] for injecting the bot token, and
+/// [`extract::BotTokenLayer`] for injecting the bot token,
+/// [`extract::InitDataMaxAge`] for how old initData may be, and
 /// [`extract::TmaGatewayLayer`] for the Mode 3 gateway trust signal.
 pub mod extract;
 
@@ -96,7 +104,9 @@ pub mod types;
 pub mod validate;
 
 pub use error::{MiniAppError, Result};
-pub use extract::{BotToken, BotTokenLayer, GatewaySecret, TmaGatewayLayer, TmaInitData};
+pub use extract::{
+    BotToken, BotTokenLayer, GatewaySecret, InitDataMaxAge, TmaGatewayLayer, TmaInitData,
+};
 pub use types::{
     ColorScheme, ContentSafeAreaInset, InitDataChatType, SafeAreaInset, ThemeParams, WebAppChat,
     WebAppChatType, WebAppInitData, WebAppUser,

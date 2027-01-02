@@ -49,6 +49,24 @@ pub fn validate_ed25519(
     bot_id: i64,
     opts: Ed25519ValidateOpts,
 ) -> Result<WebAppInitData> {
+    let public_key_hex = match opts.env {
+        TelegramEnv::Production => PRODUCTION_KEY_HEX,
+        TelegramEnv::Test => TEST_KEY_HEX,
+    };
+    let verifying_key = load_verifying_key(public_key_hex)?;
+
+    validate_with_key(init_data, bot_id, &verifying_key, opts.max_age_secs)
+}
+
+/// [`validate_ed25519`] with the public key as an argument.
+///
+/// Only Telegram can sign for the built-in keys, so tests bring their own.
+pub(crate) fn validate_with_key(
+    init_data: &str,
+    bot_id: i64,
+    verifying_key: &VerifyingKey,
+    max_age_secs: Option<u64>,
+) -> Result<WebAppInitData> {
     let params = parse_raw(init_data);
 
     let signature_b64url = params
@@ -57,12 +75,6 @@ pub fn validate_ed25519(
         .map(|(_, v)| v.as_str())
         .ok_or(MiniAppError::InvalidSignature)?;
 
-    let public_key_hex = match opts.env {
-        TelegramEnv::Production => PRODUCTION_KEY_HEX,
-        TelegramEnv::Test => TEST_KEY_HEX,
-    };
-
-    let verifying_key = load_verifying_key(public_key_hex)?;
     let signature = decode_signature(signature_b64url)?;
     let dcs = build_ed25519_check_string(&params, bot_id);
 
@@ -70,7 +82,7 @@ pub fn validate_ed25519(
         .verify_strict(dcs.as_bytes(), &signature)
         .map_err(|_| MiniAppError::InvalidSignature)?;
 
-    check_expiry(&params, opts.max_age_secs)?;
+    check_expiry(&params, max_age_secs)?;
 
     build_init_data(&params)
 }
@@ -158,42 +170,6 @@ mod tests {
         let raw = format!("{raw}&hash=placeholder");
 
         (raw, verifying_key)
-    }
-
-    // Injects a custom public key for testing — overrides the hardcoded constant.
-    fn validate_with_key(
-        init_data: &str,
-        bot_id: i64,
-        verifying_key: &VerifyingKey,
-        max_age_secs: Option<u64>,
-    ) -> Result<WebAppInitData> {
-        let params = parse_raw(init_data);
-
-        let signature_b64url = params
-            .iter()
-            .find(|(k, _)| k == "signature")
-            .map(|(_, v)| v.as_str())
-            .ok_or(MiniAppError::InvalidSignature)?;
-
-        let signature = decode_signature(signature_b64url)?;
-        let dcs = build_ed25519_check_string(&params, bot_id);
-
-        verifying_key
-            .verify_strict(dcs.as_bytes(), &signature)
-            .map_err(|_| MiniAppError::InvalidSignature)?;
-
-        if let Some(max_age) = max_age_secs {
-            let auth_date = get_auth_date(&params).unwrap_or(0) as u64;
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs();
-            if now.saturating_sub(auth_date) > max_age {
-                return Err(MiniAppError::Expired);
-            }
-        }
-
-        build_init_data(&params)
     }
 
     #[test]

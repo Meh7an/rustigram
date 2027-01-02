@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+**`TmaInitData` in `rustigram-miniapp` refuses `initData` older than 24 hours with a
+`401`.** Before, it never checked the age, so anyone who got hold of one valid string
+could use it forever. **Your code still compiles, so check this one yourself.** The age
+is counted from when the user opened the Mini App: someone who keeps it open for more
+than a day has to open it again.
+
+To change the limit, add the new `InitDataMaxAge` to your router:
+
+```rust
+let app = Router::new()
+    .route("/tma", post(tma_handler))
+    .layer(InitDataMaxAge::from_secs(7 * 24 * 60 * 60)) // a week
+    .layer(BotTokenLayer(BotToken(token)));
+```
+
+To turn the check off, as before this release, use `InitDataMaxAge::unlimited()` there
+instead. Only do that if your handler checks `auth_date` itself.
+
+`validate_hmac` and `validate_ed25519` still only check the age if you set
+`max_age_secs`.
+
 ## [0.15.0](https://github.com/meh7an/rustigram/compare/rustigram-v0.14.0...rustigram-v0.15.0) - 2027-01-02
 
 Supports Bot API 10.5, up from 10.2: widgets, bot settings, buttons and files in

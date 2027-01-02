@@ -1,8 +1,9 @@
-//! [`BotTokenLayer`] Tower middleware implementation.
+//! Tower middleware that configures [`TmaInitData`](super::TmaInitData):
+//! [`BotTokenLayer`] and [`InitDataMaxAge`].
 
 use std::task::{Context, Poll};
 
-use axum::http::Request;
+use axum::{http::Request, middleware::AddExtension, Extension};
 use tower::{Layer, Service};
 
 use super::BotToken;
@@ -58,5 +59,61 @@ where
     fn call(&mut self, mut req: Request<ReqBody>) -> Self::Future {
         req.extensions_mut().insert(self.token.clone());
         self.inner.call(req)
+    }
+}
+
+/// How old initData may be before [`TmaInitData`](super::TmaInitData) refuses it.
+///
+/// The default is 24 hours, and it applies without this layer. Add the layer to
+/// change the limit or to turn it off. Its place relative to [`BotTokenLayer`]
+/// does not matter.
+///
+/// The age is counted from `auth_date`, which Telegram sets when the Mini App is
+/// opened. A user who keeps the app open for longer than the limit gets `401`
+/// until they open it again.
+///
+/// # Example
+///
+/// ```rust,ignore
+/// let app = Router::new()
+///     .route("/tma", post(my_handler))
+///     .layer(InitDataMaxAge::from_secs(3600))
+///     .layer(BotTokenLayer(BotToken(std::env::var("BOT_TOKEN").unwrap())));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InitDataMaxAge(Option<u64>);
+
+impl InitDataMaxAge {
+    /// Refuses initData that is older than `secs` seconds.
+    pub const fn from_secs(secs: u64) -> Self {
+        Self(Some(secs))
+    }
+
+    /// Accepts initData of any age.
+    ///
+    /// Anyone who gets hold of one valid initData string can then act as that user
+    /// indefinitely, unless the handler checks `auth_date` itself.
+    pub const fn unlimited() -> Self {
+        Self(None)
+    }
+
+    /// The limit in the form the validators take it.
+    pub(super) const fn as_secs(self) -> Option<u64> {
+        self.0
+    }
+}
+
+impl Default for InitDataMaxAge {
+    /// 24 hours.
+    fn default() -> Self {
+        Self::from_secs(24 * 60 * 60)
+    }
+}
+
+impl<S> Layer<S> for InitDataMaxAge {
+    type Service = AddExtension<S, Self>;
+
+    fn layer(&self, inner: S) -> Self::Service {
+        Extension(*self).layer(inner)
     }
 }

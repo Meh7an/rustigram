@@ -2,6 +2,7 @@
 //!
 //! Add [`BotTokenLayer`] to your router once, then declare [`TmaInitData`]
 //! as a handler parameter to get verified, typed initData automatically.
+//! [`InitDataMaxAge`] changes how old that initData may be.
 
 use std::fmt;
 
@@ -11,7 +12,7 @@ pub mod layer;
 
 pub use axum::TmaInitData;
 pub use gateway::{GatewaySecret, TmaGatewayLayer};
-pub use layer::BotTokenLayer;
+pub use layer::{BotTokenLayer, InitDataMaxAge};
 
 // `::axum` is spelled absolutely because this crate has its own `axum`
 // submodule, which would otherwise shadow the dependency.

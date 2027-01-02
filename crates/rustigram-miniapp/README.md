@@ -25,6 +25,7 @@ rustigram-miniapp = "0.15.0"
 | Ed25519 validation     | Third-party validation using Telegram's public key                                                |
 | Axum extractor         | `TmaInitData` — validates on extraction, rejects automatically                                    |
 | Tower middleware       | `BotTokenLayer` — injects the bot token into every request                                        |
+| Age limit              | `TmaInitData` refuses initData older than 24 hours — `InitDataMaxAge` changes the limit           |
 | Type generation        | `cargo run --example gen-types --features ts` syncs Rust types to `@rustigram/tma-core`           |
 | Gateway signing        | `TmaGatewayLayer` — signs forwarded requests so SolidStart can verify they passed Rust validation |
 
@@ -55,7 +56,32 @@ The extractor reads initData from the `X-Tma-Init-Data` header, falling back to
 `Authorization: tma <data>`. It returns `401 Unauthorized` on auth failure and
 `400 Bad Request` on malformed input.
 
+### Age limit
+
+The extractor refuses initData older than 24 hours with `401 Unauthorized`, so a
+copied string does not work forever. Add `InitDataMaxAge` to the router to change
+the limit:
+
+```rust
+use rustigram_miniapp::InitDataMaxAge;
+
+let app = Router::new()
+    .route("/tma", post(tma_handler))
+    .layer(InitDataMaxAge::from_secs(3600)) // one hour
+    .layer(BotTokenLayer(BotToken(std::env::var("BOT_TOKEN").unwrap())));
+```
+
+`InitDataMaxAge::unlimited()` turns the check off. Only use it if your handler
+checks `auth_date` itself.
+
+The age is counted from `auth_date`, which Telegram sets when the user opens the
+Mini App. Someone who keeps it open for longer than the limit gets `401` until they
+open it again, so do not set the limit shorter than a normal session. If your app
+creates its own session from the first request, a few minutes are enough.
+
 ### Manual validation
+
+Unlike the extractor, these functions only check the age if you set `max_age_secs`.
 
 ```rust
 use rustigram_miniapp::{validate_hmac, validate_ed25519, HmacValidateOpts, Ed25519ValidateOpts};
@@ -147,7 +173,7 @@ All functions return `rustigram_miniapp::Result<T>`. The error type implements
 | ------------------- | ----------- | --------------------------------------- |
 | `InvalidHmac`       | 401         | Hash mismatch or wrong bot token        |
 | `InvalidSignature`  | 401         | Ed25519 signature did not verify        |
-| `Expired`           | 401         | `auth_date` older than `max_age_secs`   |
+| `Expired`           | 401         | `auth_date` older than the age limit    |
 | `MalformedInitData` | 400         | Missing required field or invalid JSON  |
 | `MissingBotToken`   | 500         | `BotTokenLayer` not added to the router |
 

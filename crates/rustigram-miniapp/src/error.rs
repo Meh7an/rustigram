@@ -34,7 +34,8 @@ pub enum MiniAppError {
     #[error("invalid Ed25519 signature")]
     InvalidSignature,
 
-    /// The `auth_date` field is older than the configured `max_age_secs`.
+    /// The `auth_date` field is older than the configured `max_age_secs`, or than
+    /// the [`crate::extract::InitDataMaxAge`] of the extractor (24 hours by default).
     /// The initData is considered stale and should be rejected.
     #[error("initData expired")]
     Expired,
